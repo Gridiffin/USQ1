@@ -1,9 +1,33 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../profile/otheruserprofile.dart';
+import '../../services/admin_user_deletion_service.dart';
 
 class UserListPage extends StatelessWidget {
-  const UserListPage({Key? key}) : super(key: key);
+  const UserListPage({super.key});
+
+  Future<void> _deleteUserWithRelatedData(
+    BuildContext context,
+    QueryDocumentSnapshot<Object?> userDoc,
+    Map<String, dynamic> user,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      await AdminUserDeletionService().deleteUserAndRelatedData(
+        userId: userDoc.id,
+        email: user['email'] as String?,
+      );
+
+      messenger.showSnackBar(
+        SnackBar(content: Text('${user['name']} deleted with related data.')),
+      );
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(content: Text('Failed to delete user completely: $e')),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -75,14 +99,8 @@ class UserListPage extends StatelessWidget {
                     );
 
                     if (confirm == true) {
-                      await FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(userDoc.id)
-                          .delete();
-
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text('${user['name']} deleted.')),
-                      );
+                      if (!context.mounted) return;
+                      await _deleteUserWithRelatedData(context, userDoc, user);
                     }
                   },
                 ),
