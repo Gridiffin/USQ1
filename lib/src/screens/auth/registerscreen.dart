@@ -33,6 +33,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return querySnapshot.docs.isEmpty;
   }
 
+  Future<void> _deleteAuthUserOnFailure(User user) async {
+    try {
+      await user.delete();
+    } catch (_) {}
+  }
+
   void _register() async {
     setState(() {
       _errorMessage = null;
@@ -46,9 +52,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final matricId = _matricIdController.text.trim();
     final name = _nameController.text.trim();
 
-    if (!email.endsWith("unimas.my")) {
+    // Fix #4: Validate full name is not empty
+    if (name.isEmpty) {
       setState(() {
-        _errorMessage = "Only UNIMAS emails are allowed.";
+        _errorMessage = "Full Name cannot be empty.";
+        _isLoading = false;
+      });
+      return;
+    }
+
+    // Fix #1: Properly validate UNIMAS email domain
+    if (!email.contains('@') || !email.endsWith('.unimas.my')) {
+      setState(() {
+        _errorMessage = "Only UNIMAS emails are allowed (e.g. name@students.unimas.my).";
+        _isLoading = false;
+      });
+      return;
+    }
+
+    // Fix #3: Enforce minimum password length before calling Firebase
+    if (password.length < 6) {
+      setState(() {
+        _errorMessage = "Password must be at least 6 characters.";
         _isLoading = false;
       });
       return;
@@ -70,18 +95,21 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
-    final isUnique = await _isMatricIdUnique(matricId);
-    if (!isUnique) {
-      setState(() {
-        _errorMessage = "Matric ID already exists.";
-        _isLoading = false;
-      });
-      return;
-    }
-
     try {
       User? user = await _authService.registerWithEmailAndPassword(email, password);
       if (user != null) {
+        // Check matric ID uniqueness AFTER auth so Firestore rules allow the read
+        final isUnique = await _isMatricIdUnique(matricId);
+        if (!isUnique) {
+          // Rollback: delete the just-created auth user to keep things clean
+          await _deleteAuthUserOnFailure(user);
+          setState(() {
+            _errorMessage = "Matric ID already exists.";
+            _isLoading = false;
+          });
+          return;
+        }
+
         // Save additional user data to Firestore
         await _firestore.collection('users').doc(user.uid).set({
           'name': name,
@@ -102,10 +130,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
       }
     } catch (error) {
+      // Fix #2: Properly cast FirebaseAuthException for clear error messages
       setState(() {
-        _errorMessage = error.toString().contains(']')
-            ? error.toString().split(']').last.trim()
-            : "An unexpected error occurred. Please try again.";
+        if (error is FirebaseAuthException) {
+          _errorMessage = error.message ?? 'Authentication failed. Please try again.';
+        } else {
+          _errorMessage = error.toString();
+        }
       });
     } finally {
       setState(() {

@@ -39,11 +39,11 @@ class _UploadServicePageState extends State<UploadServicePage> {
   Future<String?> _uploadImageToCloudinary(File image) async {
     try {
       final url =
-          Uri.parse("https://api.cloudinary.com/v1_1/dtlbv6dxo/image/upload");
+          Uri.parse("https://api.cloudinary.com/v1_1/dkwr04jen/image/upload");
       final request = http.MultipartRequest('POST', url);
 
       request.fields['upload_preset'] =
-          'unimas_sq_preset1'; // Set in Cloudinary dashboard
+          'upload_preset'; // Set in Cloudinary dashboard
       request.files.add(await http.MultipartFile.fromPath('file', image.path));
 
       final response = await request.send();
