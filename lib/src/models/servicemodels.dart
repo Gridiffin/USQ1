@@ -3,6 +3,8 @@ class ServiceModel {
   final String title;
   final String description;
   final String category;
+  final String priceType;
+  final double price;
   final List<String> tags;
   final String imageUrl; // Renamed from imagePath
   final String providerId;
@@ -14,6 +16,8 @@ class ServiceModel {
     required this.title,
     required this.description,
     required this.category,
+    required this.priceType,
+    required this.price,
     required this.tags,
     required this.imageUrl,
     required this.providerId,
@@ -23,16 +27,24 @@ class ServiceModel {
 
   // Convert a JSON map to a ServiceModel instance
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
+    final dynamic rawTags = json['tags'];
+    final List<String> parsedTags = rawTags is List
+        ? rawTags.map((tag) => tag.toString()).toList()
+        : <String>[];
+
     return ServiceModel(
-      id: json['id'],
-      title: json['title'],
-      description: json['description'],
-      category: json['category'],
-      tags: List<String>.from(json['tags']),
+      id: (json['id'] ?? '').toString(),
+      title: (json['title'] ?? '').toString(),
+      description: (json['description'] ?? '').toString(),
+      category: (json['category'] ?? 'Other').toString(),
+      priceType: (json['priceType'] ?? 'Fixed Price').toString(),
+      price: (json['price'] as num?)?.toDouble() ?? 0.0,
+      tags: parsedTags,
       imageUrl: json['imageUrl'] ?? '', // Updated field
-      providerId: json['providerId'],
-      rating: (json['rating'] as num).toDouble(),
-      createdAt: DateTime.parse(json['createdAt']),
+      providerId: (json['providerId'] ?? '').toString(),
+      rating: (json['rating'] as num?)?.toDouble() ?? 0.0,
+      createdAt: DateTime.tryParse((json['createdAt'] ?? '').toString()) ??
+          DateTime.fromMillisecondsSinceEpoch(0),
     );
   }
 
@@ -43,6 +55,8 @@ class ServiceModel {
       'title': title,
       'description': description,
       'category': category,
+      'priceType': priceType,
+      'price': price,
       'tags': tags,
       'imageUrl': imageUrl, // Updated field
       'providerId': providerId,

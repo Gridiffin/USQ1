@@ -182,7 +182,7 @@ class _ProfilePageState extends State<ProfilePage> {
                                   return Card(
                                     margin: EdgeInsets.symmetric(vertical: 8),
                                     child: ListTile(
-                                      leading: service.imageUrl != null
+                                      leading: service.imageUrl.isNotEmpty
                                           ? Image.network(
                                               service.imageUrl,
                                               width: 50,
@@ -192,7 +192,9 @@ class _ProfilePageState extends State<ProfilePage> {
                                           : Icon(Icons.image,
                                               size: 50, color: Colors.grey),
                                       title: Text(
-                                        service.title ?? 'Untitled',
+                                        service.title.isNotEmpty
+                                            ? service.title
+                                            : 'Untitled',
                                         style: TextStyle(
                                             fontWeight: FontWeight.bold),
                                       ),
@@ -273,7 +275,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       SizedBox(height: 10),
                       _buildLeftAlignedButton(
                         context,
-                        'Upload Service',
+                        'Create New Listing',
                         Icons.upload,
                         () {
                           _navigateToUploadService(context);

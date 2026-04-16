@@ -7,8 +7,10 @@ import '../chat/individualchatscreen.dart';
 
 class HomeContent extends StatelessWidget {
   final String? searchQuery;
+  final String? categoryFilter;
+  final String? priceTypeFilter;
 
-  HomeContent({this.searchQuery});
+  HomeContent({this.searchQuery, this.categoryFilter, this.priceTypeFilter});
 
   @override
   Widget build(BuildContext context) {
@@ -27,9 +29,33 @@ class HomeContent extends StatelessWidget {
           }).toList();
 
           final filteredServices = services.where((service) {
-            final titleLower = service.title.toLowerCase();
             final queryLower = searchQuery?.toLowerCase() ?? '';
-            return titleLower.contains(queryLower);
+            final hasCategoryFilter =
+                categoryFilter != null && categoryFilter!.isNotEmpty;
+            final hasPriceTypeFilter =
+                priceTypeFilter != null && priceTypeFilter!.isNotEmpty;
+
+            if (hasCategoryFilter && service.category != categoryFilter) {
+              return false;
+            }
+
+            if (hasPriceTypeFilter && service.priceType != priceTypeFilter) {
+              return false;
+            }
+
+            if (queryLower.isEmpty) {
+              return true;
+            }
+
+            final searchableText = [
+              service.title,
+              service.description,
+              service.category,
+              service.priceType,
+              ...service.tags,
+            ].join(' ').toLowerCase();
+
+            return searchableText.contains(queryLower);
           }).toList();
 
           if (filteredServices.isEmpty) {
@@ -135,6 +161,29 @@ class HomeContent extends StatelessWidget {
                       style:
                           TextStyle(fontSize: 16, color: Colors.green.shade900),
                     ),
+                    SizedBox(height: 5),
+                    Text(
+                      'Category: ${service.category}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.green.shade700,
+                      ),
+                    ),
+                    Text(
+                      'Price: RM ${service.price.toStringAsFixed(2)} (${service.priceType})',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.green.shade700,
+                      ),
+                    ),
+                    if (service.tags.isNotEmpty)
+                      Text(
+                        'Tags: ${service.tags.join(', ')}',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: Colors.green.shade700,
+                        ),
+                      ),
                     SizedBox(height: 5),
                     Text(
                       'Uploaded by: $uploaderName',

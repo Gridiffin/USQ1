@@ -18,6 +18,24 @@ class _HomePageState extends State<HomePage> {
   String _searchQuery = '';
   bool _showSearchBar = false;
   bool _showUserResults = false;
+  String _selectedCategoryFilter = 'All';
+  String _selectedPriceTypeFilter = 'All';
+
+  static const List<String> _categoryFilters = [
+    'All',
+    'Service',
+    'Food',
+    'Tutoring',
+    'Goods',
+    'Other',
+  ];
+
+  static const List<String> _priceTypeFilters = [
+    'All',
+    'Fixed Price',
+    'Per Hour',
+    'Negotiable',
+  ];
 
   final List<Widget> _screens = [
     HomeContent(),
@@ -99,27 +117,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: _searchQuery.isEmpty
-          ? (_selectedIndex == 0
-              ? HomeContent() // Use HomeContent directly
-              : _screens[_selectedIndex])
-          : Column(
-              children: [
-                if (_showUserResults)
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: UserSearchResults(searchQuery: _searchQuery),
-                  ),
-                Divider(color: Colors.green.shade900),
-                Expanded(
-                  // Use Expanded to give HomeContent the remaining space
-                  child: Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: HomeContent(searchQuery: _searchQuery),
-                  ),
-                ),
-              ],
-            ),
+      body: _selectedIndex == 0 ? _buildHomeBody() : _screens[_selectedIndex],
       bottomNavigationBar: BottomNavigationBar(
         backgroundColor: Colors.green.shade100,
         items: const [
@@ -133,6 +131,110 @@ class _HomePageState extends State<HomePage> {
         unselectedItemColor: Colors.green.shade600,
         onTap: _onItemTapped,
       ),
+    );
+  }
+
+  Widget _buildHomeBody() {
+    return Column(
+      children: [
+        if (_showUserResults)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+            child: UserSearchResults(searchQuery: _searchQuery),
+          ),
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Row(
+            children: [
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _selectedCategoryFilter,
+                  decoration: InputDecoration(
+                    labelText: 'Category',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    isDense: true,
+                  ),
+                  items: _categoryFilters
+                      .map(
+                        (category) => DropdownMenuItem<String>(
+                          value: category,
+                          child: Text(category),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _selectedCategoryFilter = value;
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: _selectedPriceTypeFilter,
+                  decoration: InputDecoration(
+                    labelText: 'Price Type',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    isDense: true,
+                  ),
+                  items: _priceTypeFilters
+                      .map(
+                        (priceType) => DropdownMenuItem<String>(
+                          value: priceType,
+                          child: Text(priceType),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    if (value == null) return;
+                    setState(() {
+                      _selectedPriceTypeFilter = value;
+                    });
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (_selectedCategoryFilter != 'All' ||
+            _selectedPriceTypeFilter != 'All')
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8.0),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: TextButton(
+                onPressed: () {
+                  setState(() {
+                    _selectedCategoryFilter = 'All';
+                    _selectedPriceTypeFilter = 'All';
+                  });
+                },
+                child: const Text('Clear Filters'),
+              ),
+            ),
+          ),
+        Divider(color: Colors.green.shade900),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(8.0),
+            child: HomeContent(
+              searchQuery: _searchQuery,
+              categoryFilter: _selectedCategoryFilter == 'All'
+                  ? null
+                  : _selectedCategoryFilter,
+              priceTypeFilter: _selectedPriceTypeFilter == 'All'
+                  ? null
+                  : _selectedPriceTypeFilter,
+            ),
+          ),
+        ),
+      ],
     );
   }
 
