@@ -8,9 +8,11 @@ class ServiceUploader {
     required String title,
     required String description,
     required double price,
+    required String priceType,
     required String category,
     required List<String> tags,
     required String providerId,
+    String imageUrl = '',
   }) async {
     final uuid = Uuid();
     final serviceId = uuid.v4();
@@ -21,11 +23,12 @@ class ServiceUploader {
         'title': title,
         'description': description,
         'price': price,
+        'priceType': priceType,
         'category': category,
         'tags': tags,
+        'imageUrl': imageUrl,
         'providerId': providerId,
         'rating': 0.0,
-        'images': [], // Add image upload logic if needed
         'createdAt': DateTime.now().toIso8601String(),
       });
     } catch (e) {

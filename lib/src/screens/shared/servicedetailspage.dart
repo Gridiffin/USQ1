@@ -127,6 +127,29 @@ class ServiceDetailsPage extends StatelessWidget {
                   ),
                   SizedBox(height: 5),
                   Text(
+                    'Category: ${service.category}',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.green.shade700,
+                    ),
+                  ),
+                  Text(
+                    'Price: RM ${service.price.toStringAsFixed(2)} (${service.priceType})',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.green.shade700,
+                    ),
+                  ),
+                  if (service.tags.isNotEmpty)
+                    Text(
+                      'Tags: ${service.tags.join(', ')}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.green.shade700,
+                      ),
+                    ),
+                  SizedBox(height: 5),
+                  Text(
                     'Uploaded by: $uploaderName',
                     style: TextStyle(
                       fontSize: 14,

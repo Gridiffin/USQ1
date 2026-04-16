@@ -8,6 +8,8 @@ import 'dart:io';
 import 'package:uuid/uuid.dart';
 
 class UploadServicePage extends StatefulWidget {
+  const UploadServicePage({super.key});
+
   @override
   _UploadServicePageState createState() => _UploadServicePageState();
 }
@@ -15,8 +17,25 @@ class UploadServicePage extends StatefulWidget {
 class _UploadServicePageState extends State<UploadServicePage> {
   final TextEditingController _titleController = TextEditingController();
   final TextEditingController _descriptionController = TextEditingController();
-  final TextEditingController _categoryController = TextEditingController();
+  final TextEditingController _priceController = TextEditingController();
   final TextEditingController _tagsController = TextEditingController();
+
+  static const List<String> _categoryOptions = [
+    'Service',
+    'Food',
+    'Tutoring',
+    'Goods',
+    'Other',
+  ];
+  static const List<String> _priceTypeOptions = [
+    'Fixed Price',
+    'Per Hour',
+    'Negotiable',
+  ];
+
+  String _selectedCategory = _categoryOptions.first;
+  String _selectedPriceType = _priceTypeOptions.first;
+
   File? _serviceImage;
   final _firestore = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
@@ -61,14 +80,63 @@ class _UploadServicePageState extends State<UploadServicePage> {
     }
   }
 
-  void _uploadService() async {
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _descriptionController.dispose();
+    _priceController.dispose();
+    _tagsController.dispose();
+    super.dispose();
+  }
+
+  bool _validateForm() {
+    if (_titleController.text.trim().isEmpty ||
+        _descriptionController.text.trim().isEmpty ||
+        _priceController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Please fill in all required fields.')),
+      );
+      return false;
+    }
+
+    final parsedPrice = double.tryParse(_priceController.text.trim());
+    if (parsedPrice == null || parsedPrice < 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Please enter a valid price.')),
+      );
+      return false;
+    }
+
+    if (_selectedPriceType != 'Negotiable' && parsedPrice == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Price must be greater than 0.')),
+      );
+      return false;
+    }
+
+    return true;
+  }
+
+  void _createListing() async {
+    if (!_validateForm()) {
+      return;
+    }
+
     setState(() {
       _isLoading = true;
     });
 
-    final uuid = Uuid();
+    const uuid = Uuid();
     final serviceId = uuid.v4();
     String? cloudinaryImageUrl;
+    final rawTags = _tagsController.text.trim();
+    final tags = rawTags.isEmpty
+        ? <String>[]
+        : rawTags
+            .split(',')
+            .map((tag) => tag.trim())
+            .where((tag) => tag.isNotEmpty)
+            .toList();
 
     if (_serviceImage != null) {
       try {
@@ -96,10 +164,12 @@ class _UploadServicePageState extends State<UploadServicePage> {
     try {
       await _firestore.collection('services').doc(serviceId).set({
         'id': serviceId,
-        'title': _titleController.text,
-        'description': _descriptionController.text,
-        'category': _categoryController.text,
-        'tags': _tagsController.text.split(','),
+        'title': _titleController.text.trim(),
+        'description': _descriptionController.text.trim(),
+        'category': _selectedCategory,
+        'priceType': _selectedPriceType,
+        'price': double.parse(_priceController.text.trim()),
+        'tags': tags,
         'imageUrl': cloudinaryImageUrl ?? '',
         'providerId': _auth.currentUser?.uid ?? 'Unknown User',
         'rating': 0.0,
@@ -107,12 +177,12 @@ class _UploadServicePageState extends State<UploadServicePage> {
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Service uploaded successfully!')),
+        SnackBar(content: Text('Listing created successfully!')),
       );
       _clearForm();
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to upload service: $e')),
+        SnackBar(content: Text('Failed to create listing: $e')),
       );
     } finally {
       setState(() {
@@ -124,21 +194,46 @@ class _UploadServicePageState extends State<UploadServicePage> {
   void _clearForm() {
     _titleController.clear();
     _descriptionController.clear();
-    _categoryController.clear();
+    _priceController.clear();
     _tagsController.clear();
     setState(() {
       _serviceImage = null;
+      _selectedCategory = _categoryOptions.first;
+      _selectedPriceType = _priceTypeOptions.first;
     });
+  }
+
+  Widget _buildSectionLabel(String label) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8.0),
+      child: Text(
+        label,
+        style: const TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+
+  InputDecoration _inputDecoration(String hintText) {
+    return InputDecoration(
+      hintText: hintText,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Upload Service',
-            style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white)),
-        centerTitle: true,
-        backgroundColor: Color(0xFF558B2F),
+        title: const Text('Create New Listing'),
+        backgroundColor: Colors.white,
+        foregroundColor: Colors.black87,
+        elevation: 0,
       ),
       body: Stack(
         children: [
@@ -148,71 +243,151 @@ class _UploadServicePageState extends State<UploadServicePage> {
               child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    _buildSectionLabel('Title *'),
+                    TextField(
+                      controller: _titleController,
+                      decoration:
+                          _inputDecoration('e.g., Homemade Meal Delivery'),
+                    ),
+                    const SizedBox(height: 18),
+                    _buildSectionLabel('Description *'),
+                    TextField(
+                      controller: _descriptionController,
+                      minLines: 4,
+                      maxLines: 6,
+                      decoration: _inputDecoration(
+                          'Describe your service or product...'),
+                    ),
+                    const SizedBox(height: 18),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildSectionLabel('Category *'),
+                              DropdownButtonFormField<String>(
+                                initialValue: _selectedCategory,
+                                decoration: _inputDecoration('Select category'),
+                                items: _categoryOptions
+                                    .map(
+                                      (option) => DropdownMenuItem<String>(
+                                        value: option,
+                                        child: Text(option),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    _selectedCategory = value;
+                                  });
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildSectionLabel('Price Type *'),
+                              DropdownButtonFormField<String>(
+                                initialValue: _selectedPriceType,
+                                decoration:
+                                    _inputDecoration('Select price type'),
+                                items: _priceTypeOptions
+                                    .map(
+                                      (option) => DropdownMenuItem<String>(
+                                        value: option,
+                                        child: Text(option),
+                                      ),
+                                    )
+                                    .toList(),
+                                onChanged: (value) {
+                                  if (value == null) return;
+                                  setState(() {
+                                    _selectedPriceType = value;
+                                  });
+                                },
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 18),
+                    _buildSectionLabel('Price (RM) *'),
+                    TextField(
+                      controller: _priceController,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: _inputDecoration('0.00'),
+                    ),
+                    const SizedBox(height: 18),
+                    _buildSectionLabel('Tags (comma separated)'),
+                    TextField(
+                      controller: _tagsController,
+                      decoration:
+                          _inputDecoration('e.g., healthy, asian, delivery'),
+                    ),
+                    const SizedBox(height: 18),
+                    _buildSectionLabel('Image'),
                     GestureDetector(
                       onTap: _pickImage,
                       child: Container(
-                        height: 200,
+                        height: 150,
                         width: double.infinity,
                         decoration: BoxDecoration(
-                            color: Colors.grey[200],
-                            borderRadius: BorderRadius.circular(10.0),
-                            border: Border.all(color: Colors.grey[400]!)),
+                          borderRadius: BorderRadius.circular(10.0),
+                          border: Border.all(
+                            color: Colors.grey.shade400,
+                            style: BorderStyle.solid,
+                          ),
+                          color: Colors.grey.shade100,
+                        ),
                         child: _serviceImage == null
                             ? Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.add_a_photo,
-                                      size: 50, color: Colors.grey[500]),
-                                  SizedBox(height: 10),
-                                  Text('Tap to select an image',
-                                      style:
-                                          TextStyle(color: Colors.grey[500])),
+                                  Icon(
+                                    Icons.upload_file,
+                                    size: 34,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  const Text('Click to upload image'),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'PNG, JPG up to 10MB',
+                                    style:
+                                        TextStyle(color: Colors.grey.shade600),
+                                  ),
                                 ],
                               )
-                            : Image.file(_serviceImage!, fit: BoxFit.cover),
+                            : ClipRRect(
+                                borderRadius: BorderRadius.circular(10.0),
+                                child: Image.file(
+                                  _serviceImage!,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                ),
+                              ),
                       ),
                     ),
-                    SizedBox(height: 10),
-                    TextField(
-                      controller: _titleController,
-                      decoration: InputDecoration(
-                          labelText: 'Title', border: OutlineInputBorder()),
-                    ),
-                    SizedBox(height: 10),
-                    TextField(
-                      controller: _descriptionController,
-                      decoration: InputDecoration(
-                          labelText: 'Description',
-                          border: OutlineInputBorder()),
-                    ),
-                    SizedBox(height: 10),
-                    TextField(
-                      controller: _categoryController,
-                      decoration: InputDecoration(
-                          labelText: 'Category', border: OutlineInputBorder()),
-                    ),
-                    SizedBox(height: 10),
-                    TextField(
-                      controller: _tagsController,
-                      decoration: InputDecoration(
-                          labelText: 'Tags (comma-separated)',
-                          border: OutlineInputBorder()),
-                    ),
-                    SizedBox(height: 20),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: ElevatedButton.icon(
-                        onPressed: _uploadService,
-                        icon: Icon(Icons.cloud_upload, color: Colors.white),
-                        label: Text('Upload',
-                            style: TextStyle(color: Colors.white)),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: _createListing,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: Color(0xFF558B2F),
-                          padding: EdgeInsets.symmetric(
-                              vertical: 14.0, horizontal: 20.0),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(8.0),
-                          ),
+                          backgroundColor: const Color(0xFF558B2F),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                        ),
+                        child: const Text(
+                          'Create Listing',
+                          style: TextStyle(color: Colors.white),
                         ),
                       ),
                     ),
