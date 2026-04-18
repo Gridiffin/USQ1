@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'settings.dart';
 import 'uploadservice.dart';
+import 'settings.dart';
 import '../auth/loginscreen.dart';
 import 'changepassword.dart';
 import '../shared/servicedetailspage.dart';
@@ -16,6 +16,45 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   String userName = 'Explorer';
   String? userProfileImage;
+
+  Future<_UserStatistics> _fetchUserStatistics(String userId) async {
+    if (userId.isEmpty) {
+      return const _UserStatistics(
+        activeListings: 0,
+        totalReviews: 0,
+        averageRating: 0,
+      );
+    }
+
+    final servicesSnapshot = await FirebaseFirestore.instance
+        .collection('services')
+        .where('providerId', isEqualTo: userId)
+        .get();
+
+    final activeListings = servicesSnapshot.docs.length;
+    var totalReviews = 0;
+    var totalRatingValue = 0.0;
+
+    for (final serviceDoc in servicesSnapshot.docs) {
+      final ratingsSnapshot =
+          await serviceDoc.reference.collection('ratings').get();
+      totalReviews += ratingsSnapshot.docs.length;
+
+      for (final ratingDoc in ratingsSnapshot.docs) {
+        totalRatingValue +=
+            (ratingDoc.data()['rating'] as num?)?.toDouble() ?? 0.0;
+      }
+    }
+
+    final averageRating =
+        totalReviews == 0 ? 0.0 : totalRatingValue / totalReviews;
+
+    return _UserStatistics(
+      activeListings: activeListings,
+      totalReviews: totalReviews,
+      averageRating: averageRating,
+    );
+  }
 
   Stream<QuerySnapshot> _fetchUserServices(String userId) {
     return FirebaseFirestore.instance
@@ -59,11 +98,6 @@ class _ProfilePageState extends State<ProfilePage> {
     final User? user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Profile', style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        backgroundColor: Color(0xFF558B2F),
-      ),
       body: FutureBuilder<DocumentSnapshot>(
         future:
             FirebaseFirestore.instance.collection('users').doc(user?.uid).get(),
@@ -85,7 +119,7 @@ class _ProfilePageState extends State<ProfilePage> {
             child: Column(
               children: [
                 Container(
-                  color: Color(0xFF8BC34A),
+                  color: const Color(0xFF43A047),
                   padding: EdgeInsets.all(16.0),
                   child: Row(
                     children: [
@@ -243,33 +277,19 @@ class _ProfilePageState extends State<ProfilePage> {
                       SizedBox(height: 15),
                       _buildLeftAlignedButton(
                         context,
-                        'Settings',
-                        Icons.settings,
-                        () async {
-                          final result = await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => SettingsPage(
-                                  user: user, currentName: userName),
-                            ),
-                          );
-                          if (result != null &&
-                              result is Map<String, dynamic>) {
-                            setState(() {
-                              userName = result['name'] ?? userName;
-                              userProfileImage =
-                                  result['imageUrl'] ?? userProfileImage;
-                            });
-                          }
+                        'Change Password',
+                        Icons.lock,
+                        () {
+                          _navigateToChangePassword(context);
                         },
                       ),
                       SizedBox(height: 10),
                       _buildLeftAlignedButton(
                         context,
-                        'Change Password',
-                        Icons.lock,
+                        'Settings',
+                        Icons.settings,
                         () {
-                          _navigateToChangePassword(context);
+                          _navigateToSettings(context);
                         },
                       ),
                       SizedBox(height: 10),
@@ -283,6 +303,8 @@ class _ProfilePageState extends State<ProfilePage> {
                       ),
                       SizedBox(height: 20),
                       _buildLogoutButton(context),
+                      SizedBox(height: 20),
+                      _buildStatisticsSection(userId),
                     ],
                   ),
                 ),
@@ -296,7 +318,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   Widget _buildLeftAlignedButton(
       BuildContext context, String label, IconData icon, VoidCallback onPressed,
-      {Color backgroundColor = const Color(0xFF558B2F)}) {
+      {Color backgroundColor = const Color(0xFF43A047)}) {
     return Align(
       alignment: Alignment.centerLeft,
       child: ElevatedButton.icon(
@@ -348,6 +370,32 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
+  Future<void> _navigateToSettings(BuildContext context) async {
+    final User? user = FirebaseAuth.instance.currentUser;
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SettingsPage(
+          user: user,
+          currentName: userName,
+        ),
+      ),
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      if (result is Map<String, dynamic>) {
+        final updatedName = result['name'] as String?;
+        if (updatedName != null && updatedName.isNotEmpty) {
+          userName = updatedName;
+        }
+      }
+    });
+  }
+
   void _navigateToChangePassword(BuildContext context) {
     Navigator.push(
       context,
@@ -368,4 +416,113 @@ class _ProfilePageState extends State<ProfilePage> {
       ),
     );
   }
+
+  Widget _buildStatisticsSection(String userId) {
+    return FutureBuilder<_UserStatistics>(
+      future: _fetchUserStatistics(userId),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        final stats = snapshot.data ??
+            const _UserStatistics(
+              activeListings: 0,
+              totalReviews: 0,
+              averageRating: 0,
+            );
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'My Statistic',
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _buildStatisticTile(
+                value: '${stats.activeListings}',
+                label: 'Active Listings',
+                valueColor: const Color(0xFF0D6EFD),
+                backgroundColor: const Color(0xFFE7ECF5),
+              ),
+              const SizedBox(height: 12),
+              _buildStatisticTile(
+                value: '${stats.totalReviews}',
+                label: 'Total Reviews',
+                valueColor: const Color(0xFF009846),
+                backgroundColor: const Color(0xFFE4F0E9),
+              ),
+              const SizedBox(height: 12),
+              _buildStatisticTile(
+                value: '${stats.averageRating.toStringAsFixed(1)}\u2b50',
+                label: 'Average Rating',
+                valueColor: const Color(0xFF7B1FA2),
+                backgroundColor: const Color(0xFFECE6F3),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildStatisticTile({
+    required String value,
+    required String label,
+    required Color valueColor,
+    required Color backgroundColor,
+  }) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+              color: valueColor,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 16,
+              color: Color(0xFF374151),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _UserStatistics {
+  final int activeListings;
+  final int totalReviews;
+  final double averageRating;
+
+  const _UserStatistics({
+    required this.activeListings,
+    required this.totalReviews,
+    required this.averageRating,
+  });
 }

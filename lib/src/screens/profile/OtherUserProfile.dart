@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../chat/individualchatscreen.dart';
 import '../shared/servicedetailspage.dart';
@@ -300,3 +300,5 @@ class OtherUserProfile extends StatelessWidget {
     );
   }
 }
+
+

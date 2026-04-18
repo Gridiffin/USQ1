@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:http/http.dart' as http;
@@ -128,9 +128,12 @@ class _SettingsPageState extends State<SettingsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text('Settings', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: Text(
+          'Settings',
+          style: TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
+        ),
         centerTitle: true,
-        backgroundColor: Color(0xFF558B2F),
+        backgroundColor: Color(0xFF43A047),
       ),
       body: SingleChildScrollView(
         child: Padding(
@@ -150,14 +153,26 @@ class _SettingsPageState extends State<SettingsPage> {
                       .doc(widget.user!.uid)
                       .snapshots(),
                   builder: (context, snapshot) {
-                    if (snapshot.hasData &&
-                        snapshot.data!.get('imageUrl') != null) {
+                    if (snapshot.hasData && snapshot.data!.exists) {
+                      final userData =
+                          snapshot.data!.data() as Map<String, dynamic>?;
+                      final imageUrl = userData?['imageUrl'] as String?;
+
+                      if (imageUrl != null && imageUrl.isNotEmpty) {
+                        return CircleAvatar(
+                          radius: 60,
+                          backgroundImage: NetworkImage(imageUrl),
+                        );
+                      }
+                    }
+
+                    if (_profileImage != null) {
                       return CircleAvatar(
                         radius: 60,
-                        backgroundImage:
-                            NetworkImage(snapshot.data!.get('imageUrl')),
+                        backgroundImage: FileImage(_profileImage!),
                       );
                     }
+
                     return CircleAvatar(
                       radius: 60,
                       backgroundImage:
@@ -170,7 +185,7 @@ class _SettingsPageState extends State<SettingsPage> {
                 onPressed: _pickImage,
                 child: Text(
                   'Change Profile Picture',
-                  style: TextStyle(color: Colors.green[900], fontSize: 16),
+                  style: TextStyle(color: Color(0xFF43A047), fontSize: 16),
                 ),
               ),
               SizedBox(height: 30),
@@ -180,13 +195,13 @@ class _SettingsPageState extends State<SettingsPage> {
                   labelStyle: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.w500,
-                      color: Colors.green[900]),
+                      color: Color(0xFF43A047)),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: Colors.green[700]!),
+                    borderSide: BorderSide(color: Color(0xFF43A047)),
                   ),
                 ),
                 controller: _nameController,
@@ -199,7 +214,7 @@ class _SettingsPageState extends State<SettingsPage> {
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  backgroundColor: Color(0xFF558B2F),
+                  backgroundColor: Color(0xFF43A047),
                 ),
                 child: Text('Save',
                     style: TextStyle(

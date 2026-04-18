@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../models/servicemodels.dart';
@@ -105,7 +105,7 @@ class ServiceDetailsPage extends StatelessWidget {
                       child: Icon(
                         Icons.image,
                         size: 50,
-                        color: Colors.green.shade800,
+                        color: Colors.green.shade200,
                       ),
                     ),
                   SizedBox(height: 10),
@@ -130,14 +130,14 @@ class ServiceDetailsPage extends StatelessWidget {
                     'Category: ${service.category}',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.green.shade700,
+                      color: Colors.green.shade900,
                     ),
                   ),
                   Text(
                     'Price: RM ${service.price.toStringAsFixed(2)} (${service.priceType})',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.green.shade700,
+                      color: Colors.green.shade900,
                     ),
                   ),
                   if (service.tags.isNotEmpty)
@@ -145,7 +145,7 @@ class ServiceDetailsPage extends StatelessWidget {
                       'Tags: ${service.tags.join(', ')}',
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.green.shade700,
+                        color: Colors.green.shade200,
                       ),
                     ),
                   SizedBox(height: 5),
@@ -153,14 +153,14 @@ class ServiceDetailsPage extends StatelessWidget {
                     'Uploaded by: $uploaderName',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.green.shade700,
+                      color: Colors.green.shade900,
                     ),
                   ),
                   Align(
                     alignment: Alignment.centerRight,
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.green,
+                        backgroundColor: Color(0xFF558B2F),
                       ),
                       onPressed: snapshot.hasData
                           ? () => _startChat(
@@ -205,7 +205,7 @@ class ServiceDetailsPage extends StatelessWidget {
                             ),
                             subtitle: Text(
                               commentData['userId'] ?? 'Anonymous',
-                              style: TextStyle(color: Colors.green.shade600),
+                              style: TextStyle(color: Colors.green.shade900),
                             ),
                           );
                         }).toList(),
@@ -286,3 +286,10 @@ class ServiceDetailsPage extends StatelessWidget {
     );
   }
 }
+
+
+
+
+
+
+
