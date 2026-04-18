@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../models/servicemodels.dart';
@@ -11,12 +11,6 @@ class FavoritesPage extends StatelessWidget {
 
     if (userId == null) {
       return Scaffold(
-        appBar: AppBar(
-          title:
-              Text('Favorites', style: TextStyle(fontWeight: FontWeight.bold)),
-          centerTitle: true,
-          backgroundColor: Color(0xFF558B2F),
-        ),
         body: Center(
           child: Text(
             'Please log in to view your favorites.',
@@ -27,11 +21,6 @@ class FavoritesPage extends StatelessWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Favorites', style: TextStyle(fontWeight: FontWeight.bold)),
-        centerTitle: true,
-        backgroundColor: Color(0xFF558B2F),
-      ),
       body: StreamBuilder(
         stream: FirebaseFirestore.instance
             .collection('favorites')
@@ -80,56 +69,53 @@ class FavoritesPage extends StatelessWidget {
 
                   final service = ServiceModel.fromJson(serviceData);
 
-                  return Card(
-                    color: Colors.green.shade200,
-                    shadowColor: Colors.black54,
-                    elevation: 5,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10.0),
-                    ),
-                    child: ListTile(
-                      leading: service.imageUrl.isNotEmpty
-                          ? Image.network(
-                              service.imageUrl,
-                              width: 50,
-                              height: 50,
-                              fit: BoxFit.cover,
-                            )
-                          : Icon(Icons.image, size: 50, color: Colors.grey),
-                      title: Text(
-                        service.title,
-                        style: TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      subtitle: Text(
-                        service.description,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: IconButton(
-                        icon: Icon(Icons.delete, color: Colors.red),
-                        onPressed: () async {
-                          await FirebaseFirestore.instance
-                              .collection('favorites')
-                              .doc(userId)
-                              .collection('userFavorites')
-                              .doc(favoriteId)
-                              .delete();
+                  return Column(
+                    children: [
+                      ListTile(
+                        leading: service.imageUrl.isNotEmpty
+                            ? Image.network(
+                                service.imageUrl,
+                                width: 50,
+                                height: 50,
+                                fit: BoxFit.cover,
+                              )
+                            : Icon(Icons.image, size: 50, color: Colors.grey),
+                        title: Text(
+                          service.title,
+                          style: TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        subtitle: Text(
+                          service.description,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        trailing: IconButton(
+                          icon: Icon(Icons.delete, color: Colors.red),
+                          onPressed: () async {
+                            await FirebaseFirestore.instance
+                                .collection('favorites')
+                                .doc(userId)
+                                .collection('userFavorites')
+                                .doc(favoriteId)
+                                .delete();
 
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Removed from favorites')),
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Removed from favorites')),
+                            );
+                          },
+                        ),
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) =>
+                                  ServiceDetailsPage(service: service),
+                            ),
                           );
                         },
                       ),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) =>
-                                ServiceDetailsPage(service: service),
-                          ),
-                        );
-                      },
-                    ),
+                      Divider(height: 1, color: Colors.grey.shade300),
+                    ],
                   );
                 },
               );
