@@ -13,7 +13,7 @@ class VerifyEmailScreen extends StatelessWidget {
             decoration: BoxDecoration(
               image: DecorationImage(
                 image: AssetImage(
-                    'lib/src/images/jungle_background.jpg'), // Jungle-themed background
+                    'lib/src/images/jungle_background2.png'), // Jungle-themed background
                 fit: BoxFit.cover,
               ),
             ),

@@ -27,7 +27,7 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
 
     final userDoc =
         await _firestore.collection('users').doc(currentUser.uid).get();
-    final userData = userDoc.data() as Map<String, dynamic>?;
+    final userData = userDoc.data();
     final name = (userData?['name'] as String?)?.trim();
     return (name != null && name.isNotEmpty) ? name : 'Unknown';
   }
@@ -56,7 +56,7 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
 
     final userDoc =
         await _firestore.collection('users').doc(otherUserUid).get();
-    final userData = userDoc.data() as Map<String, dynamic>?;
+    final userData = userDoc.data();
     final otherUserName =
         (userData?['name'] as String?)?.trim() ?? widget.userName;
 
@@ -294,6 +294,7 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        iconTheme: IconThemeData(color: Colors.white),
         title: GestureDetector(
           onTap: () => _navigateToUserProfile(context),
           child: Column(
@@ -301,7 +302,8 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
             children: [
               Text(
                 widget.userName,
-                style: TextStyle(fontWeight: FontWeight.bold),
+                style:
+                    TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
               ),
               SizedBox(height: 4),
               Text(
@@ -315,7 +317,7 @@ class _IndividualChatScreenState extends State<IndividualChatScreen> {
             ],
           ),
         ),
-        backgroundColor: Color(0xFF558B2F),
+        backgroundColor: Color(0xFF43A047),
         actions: [
           IconButton(
             icon: const Icon(Icons.flag_outlined),

@@ -16,9 +16,9 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   int _selectedIndex = 0;
+  bool _fabOpen = false;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
-  bool _showUserResults = false;
   String _selectedCategoryFilter = 'All';
   String _selectedPriceTypeFilter = 'All';
 
@@ -77,15 +77,6 @@ class _HomePageState extends State<HomePage> {
         titleSpacing: 12,
         title: Row(
           children: [
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.asset(
-                'lib/src/images/app_logo.png',
-                width: 30,
-                height: 30,
-                fit: BoxFit.cover,
-              ),
-            ),
             const SizedBox(width: 10),
             const Expanded(
               child: Text(
@@ -123,19 +114,111 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(width: 8),
         ],
       ),
-      body: _selectedIndex == 0 ? _buildHomeBody() : _screens[_selectedIndex],
-      bottomNavigationBar: BottomNavigationBar(
-        backgroundColor: Colors.green.shade100,
-        items: const [
-          BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
-          BottomNavigationBarItem(
-              icon: Icon(Icons.favorite), label: "Favorites"),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: "Profile"),
+      body: Stack(
+        children: [
+          _selectedIndex == 0 ? _buildHomeBody() : _screens[_selectedIndex],
+          Positioned(
+            bottom: 20,
+            right: 20,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                if (_fabOpen) ...[
+                  Container(
+                    decoration: BoxDecoration(
+                      color: Colors.black26,
+                      borderRadius: BorderRadius.circular(50),
+                    ),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Tooltip(
+                          message: 'Home',
+                          child: FloatingActionButton(
+                            heroTag: 'home_fab',
+                            mini: true,
+                            backgroundColor:
+                                Color(0xFF43A047).withOpacity(0.85),
+                            onPressed: () {
+                              setState(() {
+                                _selectedIndex = 0;
+                                _fabOpen = false;
+                              });
+                            },
+                            child: Icon(Icons.home,
+                                size: 20,
+                                color: _selectedIndex == 0
+                                    ? Colors.white
+                                    : Colors.white.withOpacity(0.6)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Favorites',
+                          child: FloatingActionButton(
+                            heroTag: 'fav_fab',
+                            mini: true,
+                            backgroundColor:
+                                Color(0xFF43A047).withOpacity(0.85),
+                            onPressed: () {
+                              setState(() {
+                                _selectedIndex = 1;
+                                _fabOpen = false;
+                              });
+                            },
+                            child: Icon(Icons.favorite,
+                                size: 20,
+                                color: _selectedIndex == 1
+                                    ? Colors.white
+                                    : Colors.white.withOpacity(0.6)),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: 'Profile',
+                          child: FloatingActionButton(
+                            heroTag: 'profile_fab',
+                            mini: true,
+                            backgroundColor:
+                                Color(0xFF43A047).withOpacity(0.85),
+                            onPressed: () {
+                              setState(() {
+                                _selectedIndex = 2;
+                                _fabOpen = false;
+                              });
+                            },
+                            child: Icon(Icons.person,
+                                size: 20,
+                                color: _selectedIndex == 2
+                                    ? Colors.white
+                                    : Colors.white.withOpacity(0.6)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                FloatingActionButton(
+                  heroTag: 'main_fab',
+                  backgroundColor: Color(0xFF43A047).withOpacity(0.9),
+                  child: Icon(
+                    _fabOpen ? Icons.close : Icons.menu_outlined,
+                    color: Colors.white.withOpacity(0.9),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      _fabOpen = !_fabOpen;
+                    });
+                  },
+                ),
+              ],
+            ),
+          ),
         ],
-        currentIndex: _selectedIndex,
-        selectedItemColor: Colors.green.shade900,
-        unselectedItemColor: Colors.green.shade600,
-        onTap: _onItemTapped,
       ),
     );
   }
@@ -192,7 +275,6 @@ class _HomePageState extends State<HomePage> {
                               _searchController.clear();
                               setState(() {
                                 _searchQuery = '';
-                                _showUserResults = false;
                               });
                             },
                           )
@@ -211,7 +293,6 @@ class _HomePageState extends State<HomePage> {
                   onChanged: (value) {
                     setState(() {
                       _searchQuery = value.toLowerCase();
-                      _showUserResults = value.trim().isNotEmpty;
                     });
                   },
                 ),
@@ -288,11 +369,6 @@ class _HomePageState extends State<HomePage> {
               ],
             ),
           ),
-          if (_showUserResults)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
-              child: UserSearchResults(searchQuery: _searchQuery),
-            ),
           if (_selectedPriceTypeFilter != 'All')
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8.0),
@@ -466,71 +542,6 @@ class _ProfileActionAvatar extends StatelessWidget {
                 : const AssetImage('assets/images/profile_pic.png')
                     as ImageProvider,
           ),
-        );
-      },
-    );
-  }
-}
-
-class UserSearchResults extends StatelessWidget {
-  final String searchQuery;
-
-  UserSearchResults({required this.searchQuery});
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: FirebaseFirestore.instance.collection('users').snapshots(),
-      builder: (context, AsyncSnapshot<QuerySnapshot> snapshot) {
-        if (!snapshot.hasData) {
-          return Center(child: CircularProgressIndicator());
-        }
-
-        final users = snapshot.data!.docs.where((user) {
-          final userData = user.data() as Map<String, dynamic>;
-          return (userData['name']?.toString().toLowerCase() ?? '')
-              .contains(searchQuery);
-        }).toList();
-
-        if (users.isEmpty) {
-          return Center(
-            child: Text(
-              'No users found',
-              style: TextStyle(fontSize: 18, color: Colors.brown),
-            ),
-          );
-        }
-
-        return Column(
-          children: users.map((userDoc) {
-            final user = userDoc.data() as Map<String, dynamic>;
-
-            return ListTile(
-              leading: CircleAvatar(
-                backgroundImage: user['imageUrl'] != null
-                    ? NetworkImage(user['imageUrl'])
-                    : const AssetImage('assets/images/profile_pic.png')
-                        as ImageProvider,
-              ),
-              title: Text(
-                user['name'] ?? 'Unknown User',
-                style: TextStyle(color: Colors.green.shade900),
-              ),
-              subtitle: Text(user['email'] ?? 'No Email',
-                  style: TextStyle(color: Colors.green.shade700)),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => OtherUserProfile(
-                      matricId: user['matricId'],
-                      name: user['name'],
-                    ),
-                  ),
-                );
-              },
-            );
-          }).toList(),
         );
       },
     );

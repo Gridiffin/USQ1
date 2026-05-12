@@ -38,7 +38,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
             decoration: BoxDecoration(
               image: DecorationImage(
                 image: AssetImage(
-                    'lib/src/images/jungle_background.jpg'), // Add a jungle-themed background image
+                    'lib/src/images/jungle_background2.png'), // Add a jungle-themed background image
                 fit: BoxFit.cover,
               ),
             ),
@@ -141,6 +141,3 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     );
   }
 }
-
-
-
