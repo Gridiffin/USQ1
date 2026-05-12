@@ -19,7 +19,7 @@ class SplashScreen extends StatelessWidget {
           Container(
             decoration: BoxDecoration(
               image: DecorationImage(
-                image: AssetImage('lib/src/images/splashbg.jpg'),
+                image: AssetImage('lib/src/images/splashbg2.png'),
                 fit: BoxFit.cover,
               ),
             ),
@@ -27,13 +27,6 @@ class SplashScreen extends StatelessWidget {
           Container(
             color:
                 Colors.black.withOpacity(0.3), // Add semi-transparent overlay
-          ),
-          Center(
-            child: Image.asset(
-              'lib/src/images/app_logo.png',
-              width: 200,
-              height: 200,
-            ),
           ),
           Positioned(
             bottom: 30,

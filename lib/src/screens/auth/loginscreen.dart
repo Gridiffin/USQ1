@@ -1,6 +1,7 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart'; // For themed fonts
 //import 'package:cloud_firestore/cloud_firestore.dart'; // Import Firestore
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/authservice.dart';
 import 'registerscreen.dart';
 import 'forgotpasswordscreen.dart'; // Import the Forgot Password screen
@@ -40,9 +41,29 @@ class _LoginScreenState extends State<LoginScreen> {
           MaterialPageRoute(builder: (context) => RoleBasedRedirect()),
         );
       }
+    } on FirebaseAuthException catch (e) {
+      String message;
+      switch (e.code) {
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-email':
+          message = 'Wrong email or password.';
+          break;
+        case 'user-disabled':
+          message = 'This account has been disabled.';
+          break;
+        case 'too-many-requests':
+          message = 'Too many attempts. Try again later.';
+          break;
+        default:
+          message = 'Failed to sign in. Please try again.';
+      }
+      setState(() {
+        _errorMessage = message;
+      });
     } catch (error) {
       setState(() {
-        _errorMessage = error.toString();
+        _errorMessage = 'Failed to sign in. Please try again.';
       });
     } finally {
       setState(() {
@@ -60,7 +81,7 @@ class _LoginScreenState extends State<LoginScreen> {
             decoration: BoxDecoration(
               image: DecorationImage(
                 image: AssetImage(
-                    'lib/src/images/jungle_background.jpg'), // Add a jungle-themed background image
+                    'lib/src/images/jungle_background2.png'), // Add a jungle-themed background image
                 fit: BoxFit.cover,
               ),
             ),

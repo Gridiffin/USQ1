@@ -169,8 +169,48 @@ class _ProfilePageState extends State<ProfilePage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      _buildStatisticsSection(userId),
+                      SizedBox(height: 20),
                       Text(
-                        'Services Uploaded by You',
+                        'Account Actions',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey[800],
+                        ),
+                      ),
+                      SizedBox(height: 15),
+                      _buildLeftAlignedButton(
+                        context,
+                        'Change Password',
+                        Icons.lock,
+                        () {
+                          _navigateToChangePassword(context);
+                        },
+                      ),
+                      SizedBox(height: 10),
+                      _buildLeftAlignedButton(
+                        context,
+                        'Settings',
+                        Icons.settings,
+                        () {
+                          _navigateToSettings(context);
+                        },
+                      ),
+                      SizedBox(height: 10),
+                      _buildLeftAlignedButton(
+                        context,
+                        'Create New Listing',
+                        Icons.upload,
+                        () {
+                          _navigateToUploadService(context);
+                        },
+                      ),
+                      SizedBox(height: 20),
+                      _buildLogoutButton(context),
+                      SizedBox(height: 20),
+                      Text(
+                        'Listings Uploaded by You',
                         style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
@@ -250,12 +290,42 @@ class _ProfilePageState extends State<ProfilePage> {
                                           ),
                                         );
                                       },
-                                      trailing: IconButton(
-                                        icon: Icon(Icons.delete,
-                                            color: Colors.red),
-                                        onPressed: () {
-                                          _deleteService(serviceId);
-                                        },
+                                      trailing: SizedBox(
+                                        width: 100,
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.end,
+                                          children: [
+                                            IconButton(
+                                              icon: Icon(Icons.edit,
+                                                  color: Colors.blue),
+                                              onPressed: () {
+                                                Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (context) =>
+                                                        UploadServicePage(
+                                                      serviceId: serviceId,
+                                                      existingService:
+                                                          serviceData,
+                                                    ),
+                                                  ),
+                                                ).then((result) {
+                                                  if (result == true) {
+                                                    setState(() {});
+                                                  }
+                                                });
+                                              },
+                                            ),
+                                            IconButton(
+                                              icon: Icon(Icons.delete,
+                                                  color: Colors.red),
+                                              onPressed: () {
+                                                _deleteService(serviceId);
+                                              },
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   );
@@ -265,46 +335,6 @@ class _ProfilePageState extends State<ProfilePage> {
                           );
                         },
                       ),
-                      SizedBox(height: 20),
-                      Text(
-                        'Account Actions',
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey[800],
-                        ),
-                      ),
-                      SizedBox(height: 15),
-                      _buildLeftAlignedButton(
-                        context,
-                        'Change Password',
-                        Icons.lock,
-                        () {
-                          _navigateToChangePassword(context);
-                        },
-                      ),
-                      SizedBox(height: 10),
-                      _buildLeftAlignedButton(
-                        context,
-                        'Settings',
-                        Icons.settings,
-                        () {
-                          _navigateToSettings(context);
-                        },
-                      ),
-                      SizedBox(height: 10),
-                      _buildLeftAlignedButton(
-                        context,
-                        'Create New Listing',
-                        Icons.upload,
-                        () {
-                          _navigateToUploadService(context);
-                        },
-                      ),
-                      SizedBox(height: 20),
-                      _buildLogoutButton(context),
-                      SizedBox(height: 20),
-                      _buildStatisticsSection(userId),
                     ],
                   ),
                 ),

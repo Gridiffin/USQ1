@@ -8,7 +8,14 @@ import 'dart:io';
 import 'package:uuid/uuid.dart';
 
 class UploadServicePage extends StatefulWidget {
-  const UploadServicePage({super.key});
+  final String? serviceId;
+  final Map<String, dynamic>? existingService;
+
+  const UploadServicePage({
+    super.key,
+    this.serviceId,
+    this.existingService,
+  });
 
   @override
   _UploadServicePageState createState() => _UploadServicePageState();
@@ -37,9 +44,31 @@ class _UploadServicePageState extends State<UploadServicePage> {
   String _selectedPriceType = _priceTypeOptions.first;
 
   File? _serviceImage;
+  String? _existingImageUrl;
   final _firestore = FirebaseFirestore.instance;
   final _auth = FirebaseAuth.instance;
   bool _isLoading = false;
+  bool _isEditMode = false;
+  String? _serviceId;
+
+  @override
+  void initState() {
+    super.initState();
+    _isEditMode = widget.serviceId != null;
+    _serviceId = widget.serviceId;
+
+    if (_isEditMode && widget.existingService != null) {
+      final service = widget.existingService!;
+      _titleController.text = service['title'] ?? '';
+      _descriptionController.text = service['description'] ?? '';
+      _priceController.text = (service['price'] ?? 0).toString();
+      _tagsController.text =
+          (service['tags'] as List<dynamic>?)?.join(', ') ?? '';
+      _selectedCategory = service['category'] ?? _categoryOptions.first;
+      _selectedPriceType = service['priceType'] ?? _priceTypeOptions.first;
+      _existingImageUrl = service['imageUrl'];
+    }
+  }
 
   Future<void> _pickImage() async {
     final pickedFile =
@@ -117,7 +146,7 @@ class _UploadServicePageState extends State<UploadServicePage> {
     return true;
   }
 
-  void _createListing() async {
+  void _createOrUpdateListing() async {
     if (!_validateForm()) {
       return;
     }
@@ -126,9 +155,7 @@ class _UploadServicePageState extends State<UploadServicePage> {
       _isLoading = true;
     });
 
-    const uuid = Uuid();
-    final serviceId = uuid.v4();
-    String? cloudinaryImageUrl;
+    String? cloudinaryImageUrl = _existingImageUrl;
     final rawTags = _tagsController.text.trim();
     final tags = rawTags.isEmpty
         ? <String>[]
@@ -162,8 +189,7 @@ class _UploadServicePageState extends State<UploadServicePage> {
     }
 
     try {
-      await _firestore.collection('services').doc(serviceId).set({
-        'id': serviceId,
+      final serviceData = {
         'title': _titleController.text.trim(),
         'description': _descriptionController.text.trim(),
         'category': _selectedCategory,
@@ -172,17 +198,35 @@ class _UploadServicePageState extends State<UploadServicePage> {
         'tags': tags,
         'imageUrl': cloudinaryImageUrl ?? '',
         'providerId': _auth.currentUser?.uid ?? 'Unknown User',
-        'rating': 0.0,
-        'createdAt': DateTime.now().toIso8601String(),
-      });
+      };
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Listing created successfully!')),
-      );
-      _clearForm();
+      if (_isEditMode && _serviceId != null) {
+        // Update existing service
+        await _firestore
+            .collection('services')
+            .doc(_serviceId)
+            .update(serviceData);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Listing updated successfully!')),
+        );
+        Navigator.pop(context, true);
+      } else {
+        // Create new service
+        const uuid = Uuid();
+        final serviceId = uuid.v4();
+        serviceData['id'] = serviceId;
+        serviceData['rating'] = 0.0;
+        serviceData['createdAt'] = DateTime.now().toIso8601String();
+
+        await _firestore.collection('services').doc(serviceId).set(serviceData);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Listing created successfully!')),
+        );
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to create listing: $e')),
+        SnackBar(content: Text('Failed to save listing: $e')),
       );
     } finally {
       setState(() {
@@ -230,7 +274,7 @@ class _UploadServicePageState extends State<UploadServicePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Create New Listing'),
+        title: Text(_isEditMode ? 'Edit Listing' : 'Create New Listing'),
         backgroundColor: Colors.white,
         foregroundColor: Colors.black87,
         elevation: 0,
@@ -348,24 +392,34 @@ class _UploadServicePageState extends State<UploadServicePage> {
                           color: Colors.grey.shade100,
                         ),
                         child: _serviceImage == null
-                            ? Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.upload_file,
-                                    size: 34,
-                                    color: Colors.grey.shade600,
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Text('Click to upload image'),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'PNG, JPG up to 10MB',
-                                    style:
-                                        TextStyle(color: Colors.grey.shade600),
-                                  ),
-                                ],
-                              )
+                            ? (_existingImageUrl != null &&
+                                    _existingImageUrl!.isNotEmpty
+                                ? ClipRRect(
+                                    borderRadius: BorderRadius.circular(10.0),
+                                    child: Image.network(
+                                      _existingImageUrl!,
+                                      fit: BoxFit.cover,
+                                      width: double.infinity,
+                                    ),
+                                  )
+                                : Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.upload_file,
+                                        size: 34,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text('Click to upload image'),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'PNG, JPG up to 10MB',
+                                        style: TextStyle(
+                                            color: Colors.grey.shade600),
+                                      ),
+                                    ],
+                                  ))
                             : ClipRRect(
                                 borderRadius: BorderRadius.circular(10.0),
                                 child: Image.file(
@@ -380,13 +434,13 @@ class _UploadServicePageState extends State<UploadServicePage> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: _createListing,
+                        onPressed: _createOrUpdateListing,
                         style: ElevatedButton.styleFrom(
                           backgroundColor: const Color(0xFF558B2F),
                           padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        child: const Text(
-                          'Create Listing',
+                        child: Text(
+                          _isEditMode ? 'Update Listing' : 'Create Listing',
                           style: TextStyle(color: Colors.white),
                         ),
                       ),

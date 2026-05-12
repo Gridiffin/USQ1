@@ -30,7 +30,7 @@ class HomeContent extends StatelessWidget {
         .collection('users')
         .doc(currentUser.uid)
         .get();
-    final userData = userDoc.data() as Map<String, dynamic>?;
+    final userData = userDoc.data();
     final name = (userData?['name'] as String?)?.trim();
     return (name != null && name.isNotEmpty) ? name : 'Unknown';
   }

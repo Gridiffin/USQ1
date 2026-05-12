@@ -64,7 +64,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     // Fix #1: Properly validate UNIMAS email domain
     if (!email.contains('@') || !email.endsWith('.unimas.my')) {
       setState(() {
-        _errorMessage = "Only UNIMAS emails are allowed (e.g. name@students.unimas.my).";
+        _errorMessage =
+            "Only UNIMAS emails are allowed (e.g. name@students.unimas.my).";
         _isLoading = false;
       });
       return;
@@ -74,6 +75,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (password.length < 6) {
       setState(() {
         _errorMessage = "Password must be at least 6 characters.";
+        _isLoading = false;
+      });
+      return;
+    }
+
+    // Require at least one uppercase letter and one number
+    final passwordPolicy = RegExp(r'(?=.*[A-Z])(?=.*\d)');
+    if (!passwordPolicy.hasMatch(password)) {
+      setState(() {
+        _errorMessage =
+            "Password must contain at least one uppercase letter and one number.";
         _isLoading = false;
       });
       return;
@@ -96,7 +108,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     try {
-      User? user = await _authService.registerWithEmailAndPassword(email, password);
+      User? user =
+          await _authService.registerWithEmailAndPassword(email, password);
       if (user != null) {
         // Check matric ID uniqueness AFTER auth so Firestore rules allow the read
         final isUnique = await _isMatricIdUnique(matricId);
@@ -120,7 +133,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         await _authService.sendEmailVerification(user);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Verification email sent! Please check your inbox.')),
+          SnackBar(
+              content:
+                  Text('Verification email sent! Please check your inbox.')),
         );
 
         // Navigate to LoginScreen
@@ -133,7 +148,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
       // Fix #2: Properly cast FirebaseAuthException for clear error messages
       setState(() {
         if (error is FirebaseAuthException) {
-          _errorMessage = error.message ?? 'Authentication failed. Please try again.';
+          String message;
+          switch (error.code) {
+            case 'email-already-in-use':
+              message = 'An account with this email already exists.';
+              break;
+            case 'invalid-email':
+              message = 'Invalid email address.';
+              break;
+            case 'weak-password':
+              message = 'Password is too weak.';
+              break;
+            default:
+              message =
+                  error.message ?? 'Authentication failed. Please try again.';
+          }
+          _errorMessage = message;
         } else {
           _errorMessage = error.toString();
         }
@@ -161,7 +191,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           Container(
             decoration: BoxDecoration(
               image: DecorationImage(
-                image: AssetImage('lib/src/images/jungle_background.jpg'),
+                image: AssetImage('lib/src/images/jungle_background2.png'),
                 fit: BoxFit.cover,
               ),
             ),
@@ -231,7 +261,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         prefixIcon: Icon(Icons.lock, color: Colors.brown),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _isPasswordHidden ? Icons.visibility : Icons.visibility_off,
+                            _isPasswordHidden
+                                ? Icons.visibility
+                                : Icons.visibility_off,
                             color: Colors.brown,
                           ),
                           onPressed: () {
@@ -254,12 +286,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         prefixIcon: Icon(Icons.lock, color: Colors.brown),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _isConfirmPasswordHidden ? Icons.visibility : Icons.visibility_off,
+                            _isConfirmPasswordHidden
+                                ? Icons.visibility
+                                : Icons.visibility_off,
                             color: Colors.brown,
                           ),
                           onPressed: () {
                             setState(() {
-                              _isConfirmPasswordHidden = !_isConfirmPasswordHidden;
+                              _isConfirmPasswordHidden =
+                                  !_isConfirmPasswordHidden;
                             });
                           },
                         ),
@@ -268,7 +303,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     SizedBox(height: 20),
                     if (_isLoading)
-                      Center(child: CircularProgressIndicator(color: Colors.white))
+                      Center(
+                          child: CircularProgressIndicator(color: Colors.white))
                     else
                       ElevatedButton(
                         onPressed: _register,
@@ -305,10 +341,28 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ),
                     if (_errorMessage != null) ...[
                       SizedBox(height: 10),
-                      Text(
-                        _errorMessage!,
-                        style: TextStyle(color: Colors.red),
-                      ),
+                      Builder(builder: (ctx) {
+                        final msg = _errorMessage!;
+                        final lower = msg.toLowerCase();
+                        final isCentered = lower.contains('unimas') ||
+                            lower.contains('password') ||
+                            lower.contains('account with this email') ||
+                            (lower.contains('already') &&
+                                lower.contains('email')) ||
+                            lower.contains('email already');
+
+                        return Align(
+                          alignment: isCentered
+                              ? Alignment.center
+                              : Alignment.centerLeft,
+                          child: Text(
+                            msg,
+                            textAlign:
+                                isCentered ? TextAlign.center : TextAlign.left,
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        );
+                      }),
                     ]
                   ],
                 ),
