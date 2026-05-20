@@ -3,6 +3,8 @@ import 'dart:async';
 import '../auth/loginscreen.dart';
 
 class SplashScreen extends StatelessWidget {
+  const SplashScreen({super.key});
+
   @override
   Widget build(BuildContext context) {
     // Navigate to the LoginScreen after a delay

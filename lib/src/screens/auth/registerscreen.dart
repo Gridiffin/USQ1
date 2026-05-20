@@ -3,9 +3,12 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/authservice.dart';
+import 'verifyemail.dart';
 import 'loginscreen.dart';
 
 class RegisterScreen extends StatefulWidget {
+  const RegisterScreen({super.key});
+
   @override
   _RegisterScreenState createState() => _RegisterScreenState();
 }
@@ -132,16 +135,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         });
 
         await _authService.sendEmailVerification(user);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-              content:
-                  Text('Verification email sent! Please check your inbox.')),
-        );
 
-        // Navigate to LoginScreen
+        if (!mounted) return;
+
+        // Keep the new account out of the signed-in flow until the email is verified.
         Navigator.pushReplacement(
           context,
-          MaterialPageRoute(builder: (context) => LoginScreen()),
+          MaterialPageRoute(
+            builder: (context) => VerifyEmailScreen(email: email),
+          ),
         );
       }
     } catch (error) {

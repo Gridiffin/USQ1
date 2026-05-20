@@ -10,6 +10,8 @@ import '../profile/otheruserprofile.dart'; // Import OtherUserProfile
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
   @override
   _HomePageState createState() => _HomePageState();
 }

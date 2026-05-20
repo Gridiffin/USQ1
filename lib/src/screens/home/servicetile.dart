@@ -6,7 +6,7 @@ import '../../models/servicemodels.dart';
 class ServiceTile extends StatefulWidget {
   final ServiceModel service;
 
-  ServiceTile({required this.service});
+  const ServiceTile({super.key, required this.service});
 
   @override
   _ServiceTileState createState() => _ServiceTileState();

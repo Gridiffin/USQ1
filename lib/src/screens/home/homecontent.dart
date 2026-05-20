@@ -12,7 +12,8 @@ class HomeContent extends StatelessWidget {
   final bool shrinkWrapList;
   final ScrollPhysics? listPhysics;
 
-  HomeContent({
+  const HomeContent({
+    super.key,
     this.searchQuery,
     this.categoryFilter,
     this.priceTypeFilter,
@@ -278,14 +279,14 @@ class HomeContent extends StatelessWidget {
   }
 
   void _showServiceDetails(BuildContext context, ServiceModel service) {
-    final TextEditingController _commentController = TextEditingController();
-    final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-    final FirebaseAuth _auth = FirebaseAuth.instance;
-    double _currentRating = 0;
+    final TextEditingController commentController = TextEditingController();
+    final FirebaseFirestore firestore = FirebaseFirestore.instance;
+    final FirebaseAuth auth = FirebaseAuth.instance;
+    double currentRating = 0;
 
-    Future<String> _getUploaderName(String uid) async {
+    Future<String> getUploaderName(String uid) async {
       try {
-        final userDoc = await _firestore.collection('users').doc(uid).get();
+        final userDoc = await firestore.collection('users').doc(uid).get();
         return userDoc.exists ? userDoc['name'] ?? 'Unknown' : 'Unknown';
       } catch (e) {
         print('Error fetching uploader name: $e');
@@ -299,7 +300,7 @@ class HomeContent extends StatelessWidget {
       backgroundColor: Colors.green.shade100,
       builder: (context) {
         return FutureBuilder<String>(
-          future: _getUploaderName(service.providerId),
+          future: getUploaderName(service.providerId),
           builder: (context, snapshot) {
             final uploaderName = snapshot.data ?? 'Loading...';
 
@@ -399,7 +400,7 @@ class HomeContent extends StatelessWidget {
                             onPressed: snapshot.hasData
                                 ? () async {
                                     final currentUserUid =
-                                        _auth.currentUser?.uid;
+                                        auth.currentUser?.uid;
 
                                     if (currentUserUid == null) {
                                       print("User not logged in");
@@ -411,7 +412,7 @@ class HomeContent extends StatelessWidget {
                                         currentUserUid, service.providerId);
 
                                     // Check if the chat exists
-                                    final chatRef = _firestore
+                                    final chatRef = firestore
                                         .collection('chats')
                                         .doc(chatId);
                                     final chatDoc = await chatRef.get();
@@ -457,7 +458,7 @@ class HomeContent extends StatelessWidget {
                     ),
                     SizedBox(height: 10),
                     StreamBuilder<QuerySnapshot>(
-                      stream: _firestore
+                      stream: firestore
                           .collection('services')
                           .doc(service.id)
                           .collection('comments')
@@ -489,23 +490,23 @@ class HomeContent extends StatelessWidget {
                       },
                     ),
                     TextField(
-                      controller: _commentController,
+                      controller: commentController,
                       decoration: InputDecoration(
                         hintText: 'Add a comment...',
                         suffixIcon: IconButton(
                           icon: Icon(Icons.send, color: Colors.green.shade800),
                           onPressed: () {
-                            if (_commentController.text.isNotEmpty) {
-                              _firestore
+                            if (commentController.text.isNotEmpty) {
+                              firestore
                                   .collection('services')
                                   .doc(service.id)
                                   .collection('comments')
                                   .add({
                                 'userId':
-                                    _auth.currentUser!.email ?? 'Anonymous',
-                                'text': _commentController.text,
+                                    auth.currentUser!.email ?? 'Anonymous',
+                                'text': commentController.text,
                               });
-                              _commentController.clear();
+                              commentController.clear();
                             }
                           },
                         ),
@@ -530,16 +531,16 @@ class HomeContent extends StatelessWidget {
                             return IconButton(
                               icon: Icon(
                                 Icons.star,
-                                color: index < _currentRating
+                                color: index < currentRating
                                     ? Colors.yellow
                                     : Colors.grey,
                               ),
                               onPressed: () async {
                                 setState(() {
-                                  _currentRating = index + 1;
+                                  currentRating = index + 1;
                                 });
-                                final userEmail = _auth.currentUser!.email;
-                                final ratingRef = _firestore
+                                final userEmail = auth.currentUser!.email;
+                                final ratingRef = firestore
                                     .collection('services')
                                     .doc(service.id)
                                     .collection('ratings')
