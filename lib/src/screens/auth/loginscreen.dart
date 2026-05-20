@@ -10,6 +10,8 @@ import 'forgotpasswordscreen.dart'; // Import the Forgot Password screen
 import '../shared/rolebasedredirect.dart';
 
 class LoginScreen extends StatefulWidget {
+  const LoginScreen({super.key});
+
   @override
   _LoginScreenState createState() => _LoginScreenState();
 }
@@ -118,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           filled: true,
                           fillColor: Colors.white.withOpacity(0.8),
                           prefixIcon: Icon(Icons.person, color: Colors.brown),
-                          hintText: 'Username or Email',
+                          hintText: 'Matric No. or Email',
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(8.0),
                           ),

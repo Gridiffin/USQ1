@@ -4,7 +4,7 @@ import '../shared/servicedetailspage.dart';
 import '../../models/servicemodels.dart';
 
 class ManageServicesPage extends StatelessWidget {
-  const ManageServicesPage({Key? key}) : super(key: key);
+  const ManageServicesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -101,5 +101,3 @@ class ManageServicesPage extends StatelessWidget {
     );
   }
 }
-
-

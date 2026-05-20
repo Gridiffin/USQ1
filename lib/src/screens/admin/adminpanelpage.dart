@@ -30,6 +30,11 @@ class _AdminPanelPageState extends State<AdminPanelPage>
   String _reportSearch = '';
   String _reportStatusFilter = 'Pending';
 
+  static const int _pageSize = 10;
+  int _usersPage = 0;
+  int _listingsPage = 0;
+  int _reportsPage = 0;
+
   final Map<String, String> _userNameCache = {};
 
   @override
@@ -348,6 +353,64 @@ class _AdminPanelPageState extends State<AdminPanelPage>
     });
   }
 
+  int _effectivePage(int requestedPage, int itemCount) {
+    if (itemCount <= 0) {
+      return 0;
+    }
+
+    final lastPage = (itemCount - 1) ~/ _pageSize;
+    if (requestedPage < 0) {
+      return 0;
+    }
+    if (requestedPage > lastPage) {
+      return lastPage;
+    }
+    return requestedPage;
+  }
+
+  Widget _buildPaginationControls({
+    required int currentPage,
+    required int totalItems,
+    required ValueChanged<int> onPageChanged,
+  }) {
+    final totalPages =
+        totalItems == 0 ? 1 : ((totalItems - 1) ~/ _pageSize) + 1;
+    final canGoBack = currentPage > 0;
+    final canGoNext = currentPage < totalPages - 1;
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      decoration: const BoxDecoration(
+        border: Border(
+          top: BorderSide(color: Color(0xFFE5E7EB)),
+        ),
+      ),
+      child: Row(
+        children: [
+          OutlinedButton.icon(
+            onPressed: canGoBack ? () => onPageChanged(currentPage - 1) : null,
+            icon: const Icon(Icons.arrow_back, size: 16),
+            label: const Text('Previous'),
+          ),
+          const Spacer(),
+          Text(
+            'Page ${currentPage + 1} of $totalPages',
+            style: const TextStyle(
+              color: Color(0xFF344054),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const Spacer(),
+          OutlinedButton.icon(
+            onPressed: canGoNext ? () => onPageChanged(currentPage + 1) : null,
+            icon: const Icon(Icons.arrow_forward, size: 16),
+            label: const Text('Next'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildUsersTab() {
     return Column(
       children: [
@@ -358,6 +421,7 @@ class _AdminPanelPageState extends State<AdminPanelPage>
             onChanged: (value) {
               setState(() {
                 _userSearch = value.trim().toLowerCase();
+                _usersPage = 0;
               });
             },
             decoration: InputDecoration(
@@ -452,102 +516,126 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                 return const Center(child: Text('No users found.'));
               }
 
-              return ListView.separated(
-                itemCount: filteredUsers.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
-                itemBuilder: (context, index) {
-                  final userDoc = filteredUsers[index];
-                  final user = userDoc.data() as Map<String, dynamic>;
-                  final imageUrl = (user['imageUrl'] as String?) ?? '';
-                  final name = user['name'] as String? ?? 'Unknown';
-                  final email = user['email'] as String? ?? '-';
+              final currentPage =
+                  _effectivePage(_usersPage, filteredUsers.length);
+              final startIndex = currentPage * _pageSize;
+              final endIndex = (startIndex + _pageSize > filteredUsers.length)
+                  ? filteredUsers.length
+                  : startIndex + _pageSize;
+              final pagedUsers = filteredUsers.sublist(startIndex, endIndex);
 
-                  return Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: pagedUsers.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final userDoc = pagedUsers[index];
+                        final user = userDoc.data() as Map<String, dynamic>;
+                        final imageUrl = (user['imageUrl'] as String?) ?? '';
+                        final name = user['name'] as String? ?? 'Unknown';
+                        final email = user['email'] as String? ?? '-';
+
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 8),
                           child: Row(
                             children: [
-                              CircleAvatar(
-                                radius: 20,
-                                backgroundImage: imageUrl.isNotEmpty
-                                    ? NetworkImage(imageUrl)
-                                    : null,
-                                child: imageUrl.isEmpty
-                                    ? const Icon(Icons.person)
-                                    : null,
-                              ),
-                              const SizedBox(width: 10),
                               Expanded(
+                                flex: 3,
+                                child: Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 20,
+                                      backgroundImage: imageUrl.isNotEmpty
+                                          ? NetworkImage(imageUrl)
+                                          : null,
+                                      child: imageUrl.isEmpty
+                                          ? const Icon(Icons.person)
+                                          : null,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        name,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          color: Color(0xFF101828),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Expanded(
+                                flex: 3,
                                 child: Text(
-                                  name,
-                                  style: const TextStyle(
-                                    fontSize: 15,
-                                    color: Color(0xFF101828),
+                                  email,
+                                  overflow: TextOverflow.ellipsis,
+                                  style:
+                                      const TextStyle(color: Color(0xFF344054)),
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: FutureBuilder<Map<String, dynamic>>(
+                                  future: _getUserRating(userDoc.id),
+                                  builder: (context, ratingSnapshot) {
+                                    if (!ratingSnapshot.hasData) {
+                                      return const Text('-');
+                                    }
+
+                                    final average =
+                                        (ratingSnapshot.data!['average'] as num)
+                                            .toDouble();
+                                    final count =
+                                        ratingSnapshot.data!['count'] as int;
+
+                                    if (count == 0) {
+                                      return const Text('-');
+                                    }
+
+                                    return Text(
+                                      '${average.toStringAsFixed(1)} ($count)',
+                                      style: const TextStyle(
+                                          color: Color(0xFF344054)),
+                                    );
+                                  },
+                                ),
+                              ),
+                              Expanded(
+                                flex: 2,
+                                child: Center(
+                                  child: IconButton(
+                                    onPressed: () {
+                                      _deleteUser(context, userDoc, user);
+                                    },
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      color: Colors.red,
+                                      size: 20,
+                                    ),
+                                    tooltip: 'Delete user',
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        Expanded(
-                          flex: 3,
-                          child: Text(
-                            email,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Color(0xFF344054)),
-                          ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: FutureBuilder<Map<String, dynamic>>(
-                            future: _getUserRating(userDoc.id),
-                            builder: (context, ratingSnapshot) {
-                              if (!ratingSnapshot.hasData) {
-                                return const Text('-');
-                              }
-
-                              final average =
-                                  (ratingSnapshot.data!['average'] as num)
-                                      .toDouble();
-                              final count =
-                                  ratingSnapshot.data!['count'] as int;
-
-                              if (count == 0) {
-                                return const Text('-');
-                              }
-
-                              return Text(
-                                '${average.toStringAsFixed(1)} ($count)',
-                                style:
-                                    const TextStyle(color: Color(0xFF344054)),
-                              );
-                            },
-                          ),
-                        ),
-                        Expanded(
-                          flex: 2,
-                          child: Center(
-                            child: IconButton(
-                              onPressed: () {
-                                _deleteUser(context, userDoc, user);
-                              },
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                color: Colors.red,
-                                size: 20,
-                              ),
-                              tooltip: 'Delete user',
-                            ),
-                          ),
-                        ),
-                      ],
+                        );
+                      },
                     ),
-                  );
-                },
+                  ),
+                  _buildPaginationControls(
+                    currentPage: currentPage,
+                    totalItems: filteredUsers.length,
+                    onPageChanged: (nextPage) {
+                      setState(() {
+                        _usersPage = nextPage;
+                      });
+                    },
+                  ),
+                ],
               );
             },
           ),
@@ -566,6 +654,7 @@ class _AdminPanelPageState extends State<AdminPanelPage>
             onChanged: (value) {
               setState(() {
                 _listingSearch = value.trim().toLowerCase();
+                _listingsPage = 0;
               });
             },
             decoration: InputDecoration(
@@ -613,231 +702,267 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                 return const Center(child: Text('No listings found.'));
               }
 
-              return ListView.separated(
-                padding: const EdgeInsets.all(12),
-                itemCount: filteredListings.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final listingDoc = filteredListings[index];
-                  final data = listingDoc.data() as Map<String, dynamic>;
-                  final service = ServiceModel.fromJson({
-                    ...data,
-                    'id': listingDoc.id,
-                  });
-                  final imageUrl = service.imageUrl;
-                  final status =
-                      ((data['status'] as String?) ?? 'active').toLowerCase();
-                  final isActive = status != 'inactive';
+              final currentPage =
+                  _effectivePage(_listingsPage, filteredListings.length);
+              final startIndex = currentPage * _pageSize;
+              final endIndex =
+                  (startIndex + _pageSize > filteredListings.length)
+                      ? filteredListings.length
+                      : startIndex + _pageSize;
+              final pagedListings =
+                  filteredListings.sublist(startIndex, endIndex);
 
-                  return Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFD0D5DD)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(10),
-                              child: imageUrl.isNotEmpty
-                                  ? Image.network(
-                                      imageUrl,
-                                      width: 86,
-                                      height: 86,
-                                      fit: BoxFit.cover,
-                                    )
-                                  : Container(
-                                      width: 86,
-                                      height: 86,
-                                      color: Colors.grey.shade200,
-                                      child: const Icon(Icons.image),
-                                    ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: pagedListings.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final listingDoc = pagedListings[index];
+                        final data = listingDoc.data() as Map<String, dynamic>;
+                        final service = ServiceModel.fromJson({
+                          ...data,
+                          'id': listingDoc.id,
+                        });
+                        final imageUrl = service.imageUrl;
+                        final status = ((data['status'] as String?) ?? 'active')
+                            .toLowerCase();
+                        final isActive = status != 'inactive';
+
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFD0D5DD)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(
-                                    service.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w500,
-                                      color: Color(0xFF111827),
-                                    ),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(10),
+                                    child: imageUrl.isNotEmpty
+                                        ? Image.network(
+                                            imageUrl,
+                                            width: 86,
+                                            height: 86,
+                                            fit: BoxFit.cover,
+                                          )
+                                        : Container(
+                                            width: 86,
+                                            height: 86,
+                                            color: Colors.grey.shade200,
+                                            child: const Icon(Icons.image),
+                                          ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  FutureBuilder<Map<String, dynamic>>(
-                                    future: _getListingRating(service.id),
-                                    builder: (context, ratingSnapshot) {
-                                      final average = (ratingSnapshot
-                                                  .data?['average'] as num?)
-                                              ?.toDouble() ??
-                                          0.0;
-                                      final count = ratingSnapshot
-                                              .data?['count'] as int? ??
-                                          0;
-
-                                      return Text(
-                                        '⭐⭐⭐⭐⭐ ${average.toStringAsFixed(1)} ($count)',
-                                        style: const TextStyle(
-                                          color: Color(0xFF344054),
-                                          fontSize: 18,
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          service.title,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 28,
+                                            fontWeight: FontWeight.w500,
+                                            color: Color(0xFF111827),
+                                          ),
                                         ),
-                                      );
-                                    },
+                                        const SizedBox(height: 4),
+                                        FutureBuilder<Map<String, dynamic>>(
+                                          future: _getListingRating(service.id),
+                                          builder: (context, ratingSnapshot) {
+                                            final average =
+                                                (ratingSnapshot.data?['average']
+                                                            as num?)
+                                                        ?.toDouble() ??
+                                                    0.0;
+                                            final count = ratingSnapshot
+                                                    .data?['count'] as int? ??
+                                                0;
+
+                                            return Text(
+                                              '⭐⭐⭐⭐⭐ ${average.toStringAsFixed(1)} ($count)',
+                                              style: const TextStyle(
+                                                color: Color(0xFF344054),
+                                                fontSize: 18,
+                                              ),
+                                            );
+                                          },
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: FutureBuilder<String>(
-                                future: _getUserNameById(service.providerId),
-                                builder: (context, sellerSnapshot) {
-                                  final sellerName =
-                                      sellerSnapshot.data ?? 'Unknown';
-                                  return Text(
-                                    'Seller: $sellerName',
-                                    style: const TextStyle(
-                                        color: Color(0xFF344054)),
-                                  );
-                                },
-                              ),
-                            ),
-                            Expanded(
-                              child: Text(
-                                'Price: RM ${service.price.toStringAsFixed(2)}',
-                                style:
-                                    const TextStyle(color: Color(0xFF344054)),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Category: ${service.category}',
-                                style:
-                                    const TextStyle(color: Color(0xFF344054)),
-                              ),
-                            ),
-                            Expanded(
-                              child: Row(
+                              const SizedBox(height: 10),
+                              Row(
                                 children: [
-                                  const Text(
-                                    'Status: ',
-                                    style: TextStyle(color: Color(0xFF344054)),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 4),
-                                    decoration: BoxDecoration(
-                                      color: isActive
-                                          ? const Color(0xFFC8E6C9)
-                                          : const Color(0xFFE4E7EC),
-                                      borderRadius: BorderRadius.circular(999),
+                                  Expanded(
+                                    child: FutureBuilder<String>(
+                                      future:
+                                          _getUserNameById(service.providerId),
+                                      builder: (context, sellerSnapshot) {
+                                        final sellerName =
+                                            sellerSnapshot.data ?? 'Unknown';
+                                        return Text(
+                                          'Seller: $sellerName',
+                                          style: const TextStyle(
+                                              color: Color(0xFF344054)),
+                                        );
+                                      },
                                     ),
+                                  ),
+                                  Expanded(
                                     child: Text(
-                                      isActive ? 'Active' : 'Inactive',
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: isActive
-                                            ? const Color(0xFF2E7D32)
-                                            : const Color(0xFF475467),
+                                      'Price: RM ${service.price.toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                          color: Color(0xFF344054)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Category: ${service.category}',
+                                      style: const TextStyle(
+                                          color: Color(0xFF344054)),
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: Row(
+                                      children: [
+                                        const Text(
+                                          'Status: ',
+                                          style: TextStyle(
+                                              color: Color(0xFF344054)),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 10, vertical: 4),
+                                          decoration: BoxDecoration(
+                                            color: isActive
+                                                ? const Color(0xFFC8E6C9)
+                                                : const Color(0xFFE4E7EC),
+                                            borderRadius:
+                                                BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            isActive ? 'Active' : 'Inactive',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: isActive
+                                                  ? const Color(0xFF2E7D32)
+                                                  : const Color(0xFF475467),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (_) => ServiceDetailsPage(
+                                              service: service,
+                                            ),
+                                          ),
+                                        );
+                                      },
+                                      icon: const Icon(
+                                          Icons.visibility_outlined,
+                                          size: 18),
+                                      label: const Text('View'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFFE8F0FE),
+                                        foregroundColor:
+                                            const Color(0xFF1D4ED8),
+                                        elevation: 0,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () {
+                                        _toggleListingStatus(
+                                            context, service.id, status);
+                                      },
+                                      icon: Icon(
+                                        isActive
+                                            ? Icons.visibility_off_outlined
+                                            : Icons.visibility_outlined,
+                                        size: 18,
+                                      ),
+                                      label: Text(isActive ? 'Hide' : 'Unhide'),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFFFFF3CD),
+                                        foregroundColor:
+                                            const Color(0xFF9A6700),
+                                        elevation: 0,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: ElevatedButton.icon(
+                                      onPressed: () {
+                                        _deleteListing(
+                                            context, service.id, service.title);
+                                      },
+                                      icon: const Icon(Icons.delete_outline,
+                                          size: 18),
+                                      label: const Text(
+                                        'Delete',
+                                        style: TextStyle(fontSize: 12),
+                                      ),
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor:
+                                            const Color(0xFFFFEBEE),
+                                        foregroundColor: Colors.red,
+                                        elevation: 0,
                                       ),
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (_) => ServiceDetailsPage(
-                                        service: service,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                icon: const Icon(Icons.visibility_outlined,
-                                    size: 18),
-                                label: const Text('View'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFE8F0FE),
-                                  foregroundColor: const Color(0xFF1D4ED8),
-                                  elevation: 0,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  _toggleListingStatus(
-                                      context, service.id, status);
-                                },
-                                icon: Icon(
-                                  isActive
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.visibility_outlined,
-                                  size: 18,
-                                ),
-                                label: Text(isActive ? 'Hide' : 'Unhide'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFFFF3CD),
-                                  foregroundColor: const Color(0xFF9A6700),
-                                  elevation: 0,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () {
-                                  _deleteListing(
-                                      context, service.id, service.title);
-                                },
-                                icon:
-                                    const Icon(Icons.delete_outline, size: 18),
-                                label: const Text(
-                                  'Delete',
-                                  style: TextStyle(fontSize: 12),
-                                ),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFFFEBEE),
-                                  foregroundColor: Colors.red,
-                                  elevation: 0,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        );
+                      },
                     ),
-                  );
-                },
+                  ),
+                  _buildPaginationControls(
+                    currentPage: currentPage,
+                    totalItems: filteredListings.length,
+                    onPageChanged: (nextPage) {
+                      setState(() {
+                        _listingsPage = nextPage;
+                      });
+                    },
+                  ),
+                ],
               );
             },
           ),
@@ -902,6 +1027,7 @@ class _AdminPanelPageState extends State<AdminPanelPage>
             onChanged: (value) {
               setState(() {
                 _reportSearch = value.trim().toLowerCase();
+                _reportsPage = 0;
               });
             },
             decoration: InputDecoration(
@@ -938,6 +1064,7 @@ class _AdminPanelPageState extends State<AdminPanelPage>
               }
               setState(() {
                 _reportStatusFilter = value;
+                _reportsPage = 0;
               });
             },
             decoration: InputDecoration(
@@ -997,155 +1124,187 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                 return const Center(child: Text('No reports found.'));
               }
 
-              return ListView.separated(
-                padding: const EdgeInsets.all(12),
-                itemCount: filteredReports.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final reportDoc = filteredReports[index];
-                  final data = reportDoc.data() as Map<String, dynamic>;
-                  final status =
-                      (data['status'] as String? ?? 'pending').toLowerCase();
-                  final reporterName =
-                      data['reporterName'] as String? ?? 'Unknown';
-                  final reportCategory =
-                      (data['reportCategory'] as String? ?? 'listing')
-                          .toLowerCase();
-                  final reportType = data['reportType'] as String? ?? 'Other';
-                  final description = data['description'] as String? ??
-                      'No description provided.';
-                  final dateText =
-                      _formatDate(data['reportedAt'] as Timestamp?);
-                  final isListingReport = reportCategory == 'listing';
-                  final targetLabel =
-                      isListingReport ? 'Reported listing:' : 'Reported user:';
-                  final targetName = isListingReport
-                      ? (data['reportedListingTitle'] as String? ??
-                          'Unknown listing')
-                      : (data['reportedUserName'] as String? ?? 'Unknown user');
+              final currentPage =
+                  _effectivePage(_reportsPage, filteredReports.length);
+              final startIndex = currentPage * _pageSize;
+              final endIndex = (startIndex + _pageSize > filteredReports.length)
+                  ? filteredReports.length
+                  : startIndex + _pageSize;
+              final pagedReports =
+                  filteredReports.sublist(startIndex, endIndex);
 
-                  return Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: const Color(0xFFD0D5DD)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              width: 36,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFFFEBEE),
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: const Icon(Icons.error_outline,
-                                  color: Colors.red),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(12),
+                      itemCount: pagedReports.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final reportDoc = pagedReports[index];
+                        final data = reportDoc.data() as Map<String, dynamic>;
+                        final status = (data['status'] as String? ?? 'pending')
+                            .toLowerCase();
+                        final reporterName =
+                            data['reporterName'] as String? ?? 'Unknown';
+                        final reportCategory =
+                            (data['reportCategory'] as String? ?? 'listing')
+                                .toLowerCase();
+                        final reportType =
+                            data['reportType'] as String? ?? 'Other';
+                        final description = data['description'] as String? ??
+                            'No description provided.';
+                        final dateText =
+                            _formatDate(data['reportedAt'] as Timestamp?);
+                        final isListingReport = reportCategory == 'listing';
+                        final targetLabel = isListingReport
+                            ? 'Reported listing:'
+                            : 'Reported user:';
+                        final targetName = isListingReport
+                            ? (data['reportedListingTitle'] as String? ??
+                                'Unknown listing')
+                            : (data['reportedUserName'] as String? ??
+                                'Unknown user');
+
+                        return Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFD0D5DD)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          'Reported by: $reporterName',
+                                  Container(
+                                    width: 36,
+                                    height: 36,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFFEBEE),
+                                      borderRadius: BorderRadius.circular(9),
+                                    ),
+                                    child: const Icon(Icons.error_outline,
+                                        color: Colors.red),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: Text(
+                                                'Reported by: $reporterName',
+                                                style: const TextStyle(
+                                                  fontSize: 16,
+                                                  color: Color(0xFF1F2A44),
+                                                ),
+                                              ),
+                                            ),
+                                            _buildReportStatusChip(status),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          targetLabel,
                                           style: const TextStyle(
-                                            fontSize: 16,
                                             color: Color(0xFF1F2A44),
+                                            fontSize: 15,
                                           ),
                                         ),
-                                      ),
-                                      _buildReportStatusChip(status),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    targetLabel,
-                                    style: const TextStyle(
-                                      color: Color(0xFF1F2A44),
-                                      fontSize: 15,
-                                    ),
-                                  ),
-                                  Text(
-                                    targetName,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      color: Color(0xFF111827),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '$reportType - $dateText',
-                                    style: const TextStyle(
-                                      color: Colors.red,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    description,
-                                    style: const TextStyle(
-                                      color: Color(0xFF1F2A44),
-                                      fontSize: 15,
-                                      height: 1.3,
+                                        Text(
+                                          targetName,
+                                          style: const TextStyle(
+                                            fontSize: 17,
+                                            color: Color(0xFF111827),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          '$reportType - $dateText',
+                                          style: const TextStyle(
+                                            color: Colors.red,
+                                            fontSize: 14,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Text(
+                                          description,
+                                          style: const TextStyle(
+                                            color: Color(0xFF1F2A44),
+                                            fontSize: 15,
+                                            height: 1.3,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ],
                               ),
-                            ),
-                          ],
-                        ),
-                        if (status == 'pending') ...[
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    _resolveReport(reportDoc.id);
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF08A045),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                              if (status == 'pending') ...[
+                                const SizedBox(height: 12),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        onPressed: () {
+                                          _resolveReport(reportDoc.id);
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFF08A045),
+                                          foregroundColor: Colors.white,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                        child: const Text('Resolve'),
+                                      ),
                                     ),
-                                  ),
-                                  child: const Text('Resolve'),
-                                ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: ElevatedButton(
-                                  onPressed: () {
-                                    _dismissReport(reportDoc.id);
-                                  },
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF475467),
-                                    foregroundColor: Colors.white,
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: ElevatedButton(
+                                        onPressed: () {
+                                          _dismissReport(reportDoc.id);
+                                        },
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor:
+                                              const Color(0xFF475467),
+                                          foregroundColor: Colors.white,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                          ),
+                                        ),
+                                        child: const Text('Dismiss'),
+                                      ),
                                     ),
-                                  ),
-                                  child: const Text('Dismiss'),
+                                  ],
                                 ),
-                              ),
+                              ],
                             ],
                           ),
-                        ],
-                      ],
+                        );
+                      },
                     ),
-                  );
-                },
+                  ),
+                  _buildPaginationControls(
+                    currentPage: currentPage,
+                    totalItems: filteredReports.length,
+                    onPageChanged: (nextPage) {
+                      setState(() {
+                        _reportsPage = nextPage;
+                      });
+                    },
+                  ),
+                ],
               );
             },
           ),
@@ -1163,7 +1322,8 @@ class _AdminPanelPageState extends State<AdminPanelPage>
       body: SafeArea(
         child: DefaultTabController(
           length: 3,
-          child: Column(
+          child: ListView(
+            padding: EdgeInsets.zero,
             children: [
               Container(
                 width: double.infinity,
@@ -1205,9 +1365,9 @@ class _AdminPanelPageState extends State<AdminPanelPage>
                   ],
                 ),
               ),
-              Expanded(
-                child: ListView(
-                  padding: const EdgeInsets.all(14),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
                   children: [
                     _buildSummaryCard(
                       icon: Icons.group_outlined,

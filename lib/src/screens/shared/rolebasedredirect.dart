@@ -4,8 +4,11 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../home/homepage.dart';
 import '../admin/adminpanelpage.dart';
 import '../auth/loginscreen.dart';
+import '../auth/verifyemail.dart';
 
 class RoleBasedRedirect extends StatelessWidget {
+  const RoleBasedRedirect({super.key});
+
   @override
   Widget build(BuildContext context) {
     final User? user = FirebaseAuth.instance.currentUser;
@@ -14,8 +17,6 @@ class RoleBasedRedirect extends StatelessWidget {
       // Safety fallback: Redirect to LoginScreen if no user is logged in
       return LoginScreen();
     }
-
-    print("Checking role for UID: ${user.uid}");
 
     return FutureBuilder<DocumentSnapshot>(
       future:
@@ -49,6 +50,10 @@ class RoleBasedRedirect extends StatelessWidget {
               ),
             );
           }
+        }
+
+        if (!user.emailVerified) {
+          return VerifyEmailScreen(email: user.email ?? 'your email');
         }
 
         // Fallback to HomePage for regular users

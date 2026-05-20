@@ -8,7 +8,8 @@ class IndividualChatScreen extends StatefulWidget {
   final String chatId;
   final String userName;
 
-  IndividualChatScreen({required this.chatId, required this.userName});
+  const IndividualChatScreen(
+      {super.key, required this.chatId, required this.userName});
 
   @override
   _IndividualChatScreenState createState() => _IndividualChatScreenState();

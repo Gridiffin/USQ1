@@ -9,6 +9,8 @@ import '../shared/servicedetailspage.dart';
 import '../../models/servicemodels.dart';
 
 class ProfilePage extends StatefulWidget {
+  const ProfilePage({super.key});
+
   @override
   _ProfilePageState createState() => _ProfilePageState();
 }

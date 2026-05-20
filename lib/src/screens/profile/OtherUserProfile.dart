@@ -9,7 +9,8 @@ class OtherUserProfile extends StatelessWidget {
   final String matricId; // User's matric ID
   final String name; // User's display name
 
-  OtherUserProfile({required this.matricId, required this.name});
+  const OtherUserProfile(
+      {super.key, required this.matricId, required this.name});
 
   Future<void> _startChat(BuildContext context) async {
     final currentUserUid = FirebaseAuth.instance.currentUser?.uid;
@@ -300,5 +301,3 @@ class OtherUserProfile extends StatelessWidget {
     );
   }
 }
-
-

@@ -10,7 +10,8 @@ class SettingsPage extends StatefulWidget {
   final User? user;
   final String currentName;
 
-  SettingsPage({required this.user, required this.currentName});
+  const SettingsPage(
+      {super.key, required this.user, required this.currentName});
 
   @override
   _SettingsPageState createState() => _SettingsPageState();

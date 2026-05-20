@@ -7,12 +7,12 @@ import '../chat/individualchatscreen.dart';
 class ServiceDetailsPage extends StatelessWidget {
   final ServiceModel service;
 
-  ServiceDetailsPage({required this.service});
+  const ServiceDetailsPage({super.key, required this.service});
 
   Future<void> _startChat(BuildContext context, String uploaderName) async {
-    final FirebaseAuth _auth = FirebaseAuth.instance;
-    final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-    final currentUserUid = _auth.currentUser?.uid;
+    final FirebaseAuth auth = FirebaseAuth.instance;
+    final FirebaseFirestore firestore = FirebaseFirestore.instance;
+    final currentUserUid = auth.currentUser?.uid;
 
     if (currentUserUid == null) {
       print("User not logged in");
@@ -23,7 +23,7 @@ class ServiceDetailsPage extends StatelessWidget {
     final chatId = _generateChatId(currentUserUid, service.providerId);
 
     // Check if the chat exists
-    final chatRef = _firestore.collection('chats').doc(chatId);
+    final chatRef = firestore.collection('chats').doc(chatId);
     final chatDoc = await chatRef.get();
 
     if (!chatDoc.exists) {
@@ -54,14 +54,14 @@ class ServiceDetailsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final TextEditingController _commentController = TextEditingController();
-    final FirebaseFirestore _firestore = FirebaseFirestore.instance;
-    final FirebaseAuth _auth = FirebaseAuth.instance;
-    double _currentRating = 0;
+    final TextEditingController commentController = TextEditingController();
+    final FirebaseFirestore firestore = FirebaseFirestore.instance;
+    final FirebaseAuth auth = FirebaseAuth.instance;
+    double currentRating = 0;
 
-    Future<String> _getUploaderName(String uid) async {
+    Future<String> getUploaderName(String uid) async {
       try {
-        final userDoc = await _firestore.collection('users').doc(uid).get();
+        final userDoc = await firestore.collection('users').doc(uid).get();
         return userDoc.exists ? userDoc['name'] ?? 'Unknown' : 'Unknown';
       } catch (e) {
         print('Error fetching uploader name: $e');
@@ -70,7 +70,7 @@ class ServiceDetailsPage extends StatelessWidget {
     }
 
     return FutureBuilder<String>(
-      future: _getUploaderName(service.providerId),
+      future: getUploaderName(service.providerId),
       builder: (context, snapshot) {
         final uploaderName = snapshot.data ?? 'Loading...';
 
@@ -181,7 +181,7 @@ class ServiceDetailsPage extends StatelessWidget {
                   ),
                   SizedBox(height: 10),
                   StreamBuilder<QuerySnapshot>(
-                    stream: _firestore
+                    stream: firestore
                         .collection('services')
                         .doc(service.id)
                         .collection('comments')
@@ -213,23 +213,23 @@ class ServiceDetailsPage extends StatelessWidget {
                     },
                   ),
                   TextField(
-                    controller: _commentController,
+                    controller: commentController,
                     decoration: InputDecoration(
                       hintText: 'Add a comment...',
                       suffixIcon: IconButton(
                         icon: Icon(Icons.send, color: Colors.green.shade800),
                         onPressed: () {
-                          if (_commentController.text.isNotEmpty) {
-                            _firestore
+                          if (commentController.text.isNotEmpty) {
+                            firestore
                                 .collection('services')
                                 .doc(service.id)
                                 .collection('comments')
                                 .add({
                               'userId':
-                                  _auth.currentUser!.uid, // Updated to use UID
-                              'text': _commentController.text,
+                                  auth.currentUser!.uid, // Updated to use UID
+                              'text': commentController.text,
                             });
-                            _commentController.clear();
+                            commentController.clear();
                           }
                         },
                       ),
@@ -254,17 +254,17 @@ class ServiceDetailsPage extends StatelessWidget {
                           return IconButton(
                             icon: Icon(
                               Icons.star,
-                              color: index < _currentRating
+                              color: index < currentRating
                                   ? Colors.yellow
                                   : Colors.grey,
                             ),
                             onPressed: () async {
                               setState(() {
-                                _currentRating = index + 1;
+                                currentRating = index + 1;
                               });
                               final userUid =
-                                  _auth.currentUser!.uid; // Updated to use UID
-                              final ratingRef = _firestore
+                                  auth.currentUser!.uid; // Updated to use UID
+                              final ratingRef = firestore
                                   .collection('services')
                                   .doc(service.id)
                                   .collection('ratings')
@@ -286,10 +286,3 @@ class ServiceDetailsPage extends StatelessWidget {
     );
   }
 }
-
-
-
-
-
-
-

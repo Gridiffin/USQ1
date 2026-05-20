@@ -4,6 +4,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'individualchatscreen.dart';
 
 class ChatScreen extends StatefulWidget {
+  const ChatScreen({super.key});
+
   @override
   State<ChatScreen> createState() => _ChatScreenState();
 }

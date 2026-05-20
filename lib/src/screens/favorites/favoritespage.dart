@@ -5,6 +5,8 @@ import '../../models/servicemodels.dart';
 import '../shared/servicedetailspage.dart';
 
 class FavoritesPage extends StatelessWidget {
+  const FavoritesPage({super.key});
+
   @override
   Widget build(BuildContext context) {
     final userId = FirebaseAuth.instance.currentUser?.uid;

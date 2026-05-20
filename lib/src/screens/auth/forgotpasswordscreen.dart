@@ -1,8 +1,11 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart'; // For themed fonts
+import 'package:firebase_auth/firebase_auth.dart';
 import '../../services/authservice.dart';
 
 class ForgotPasswordScreen extends StatefulWidget {
+  const ForgotPasswordScreen({super.key});
+
   @override
   _ForgotPasswordScreenState createState() => _ForgotPasswordScreenState();
 }
@@ -11,21 +14,52 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   final _emailController = TextEditingController();
   final AuthService _authService = AuthService();
   String? _message;
+  bool _isLoading = false;
 
   void _resetPassword() async {
     setState(() {
       _message = null;
+      _isLoading = true;
     });
+
+    final email = _emailController.text.trim().toLowerCase();
+    if (email.isEmpty) {
+      setState(() {
+        _message = 'Please enter your email address.';
+        _isLoading = false;
+      });
+      return;
+    }
+
     try {
-      await _authService.sendPasswordResetEmail(_emailController.text.trim());
+      await _authService.sendPasswordResetEmail(email);
       setState(() {
         _message =
-            "Password reset email has been sent. Please check your inbox.";
+            'Password reset email has been sent. Please check your inbox and spam folder.';
+      });
+    } on FirebaseAuthException catch (error) {
+      setState(() {
+        switch (error.code) {
+          case 'invalid-email':
+            _message = 'Please enter a valid email address.';
+            break;
+          case 'user-not-found':
+            _message = 'No account was found for that email address.';
+            break;
+          default:
+            _message = error.message ?? 'Failed to send reset email.';
+        }
       });
     } catch (error) {
       setState(() {
-        _message = error.toString();
+        _message = 'Failed to send reset email. Please try again.';
       });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -81,7 +115,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     ),
                     SizedBox(height: 20),
                     ElevatedButton(
-                      onPressed: _resetPassword,
+                      onPressed: _isLoading ? null : _resetPassword,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.green,
                         padding: EdgeInsets.symmetric(vertical: 16.0),
@@ -90,7 +124,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                         ),
                       ),
                       child: Text(
-                        'Send Reset Email',
+                        _isLoading ? 'Sending...' : 'Send Reset Email',
                         style: TextStyle(
                           fontSize: 16.0,
                           color: Colors.white,
