@@ -64,6 +64,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    // Full name must contain letters and spaces only.
+    final fullNameRegex = RegExp(r'^[A-Za-z ]+$');
+    if (!fullNameRegex.hasMatch(name)) {
+      setState(() {
+        _errorMessage = "Full Name only accepts letters.";
+        _isLoading = false;
+      });
+      return;
+    }
+
     // Fix #1: Properly validate UNIMAS email domain
     if (!email.contains('@') || !email.endsWith('.unimas.my')) {
       setState(() {
@@ -105,6 +115,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (matricId.isEmpty) {
       setState(() {
         _errorMessage = "Matric ID cannot be empty.";
+        _isLoading = false;
+      });
+      return;
+    }
+
+    // Matric ID must contain numbers only.
+    final matricIdRegex = RegExp(r'^\d+$');
+    if (!matricIdRegex.hasMatch(matricId)) {
+      setState(() {
+        _errorMessage = "Matric ID only accepts numbers.";
         _isLoading = false;
       });
       return;
@@ -347,6 +367,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         final msg = _errorMessage!;
                         final lower = msg.toLowerCase();
                         final isCentered = lower.contains('unimas') ||
+                            lower.contains('full name') ||
+                            lower.contains('matric id') ||
                             lower.contains('password') ||
                             lower.contains('account with this email') ||
                             (lower.contains('already') &&
@@ -376,5 +398,3 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 }
-
-
